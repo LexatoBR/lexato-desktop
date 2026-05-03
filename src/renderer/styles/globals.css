@@ -1,0 +1,291 @@
+/**
+ * Lexato Desktop - Design System
+ * Tailwind CSS v4 - CSS-first configuration
+ * Alinhado com your-app-domain.example.com
+ */
+
+@import "tailwindcss";
+
+/* Incluir classes do @lexato/ui para que o Tailwind as detecte */
+@source "../../../node_modules/@lexato/ui/src";
+
+@theme {
+  /* Cores primárias - Verde Lexato */
+  --color-primary: #00DEA5;
+  --color-primary-hover: #00C896;
+  --color-primary-dark: #009978;
+  --color-primary-darker: #064033;
+  --color-primary-foreground: #0F0E10;
+
+  /* Cores de fundo e texto */
+  --color-background: #0F0E10;
+  --color-foreground: #F7F9FB;
+
+  /* Cores semânticas */
+  --color-card: #161519;
+  --color-card-foreground: #F7F9FB;
+  --color-secondary: #1E1D21;
+  --color-secondary-foreground: #F7F9FB;
+  --color-muted: #161519;
+  --color-muted-foreground: rgba(247, 249, 251, 0.7);
+  --color-accent: #009978;
+  --color-accent-foreground: #F7F9FB;
+  --color-destructive: #EF4444;
+  --color-destructive-foreground: #F7F9FB;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-input: rgba(255, 255, 255, 0.1);
+  --color-ring: #00DEA5;
+
+  /* Status */
+  --color-success: #00DEA5;
+  --color-warning: #FFA726;
+  --color-error: #EF5350;
+  --color-info: #42A5F5;
+
+  /* Tipografia */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fira Code', ui-monospace, monospace;
+
+  /* Espaçamento */
+  --spacing: 4px;
+
+  /* Border radius */
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  /* Sombras */
+  --shadow-glow: 0 0 20px rgba(0, 222, 165, 0.4);
+  --shadow-glow-sm: 0 0 12px rgba(0, 222, 165, 0.3);
+}
+
+/* Scrollbar customizada */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Seleção de texto */
+::selection {
+  background: rgba(0, 222, 165, 0.3);
+  color: #F7F9FB;
+}
+
+/* Drag region para arrastar janela no macOS (titleBarStyle: hidden).
+   Posicionada no topo da janela, permite arrastar a janela pelos
+   38px superiores. Elementos interativos devem usar no-drag. */
+.drag-region {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  -webkit-app-region: drag;
+  z-index: 9999;
+}
+
+/* Elementos interativos dentro da drag region devem ser clicáveis */
+.drag-region-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ============================================
+ * Cursores globais — elementos interativos
+ * Regras aplicadas globalmente para garantir consistência
+ * de cursor em toda a aplicação, sem declarações inline.
+ * ============================================ */
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href],
+input[type="checkbox"],
+input[type="radio"],
+select,
+summary {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Cursor de ajuda para elementos informativos (tooltips, indicadores) */
+[data-cursor="help"],
+.cursor-help {
+  cursor: help;
+}
+
+/* ============================================
+ * Animações reutilizáveis - UX Polish
+ * Keyframes centralizados para uso em toda a aplicação.
+ * Cores derivadas dos tokens @theme (--color-primary: #00DEA5).
+ * ============================================ */
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-4px); }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(0, 222, 165, 0.3); }
+  50% { box-shadow: 0 0 40px rgba(0, 222, 165, 0.5); }
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.06; }
+  50% { opacity: 0.10; }
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+.animate-pulse-subtle { animation: pulse-subtle 2s ease-in-out infinite; }
+
+@keyframes slide-up-exit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-12px); }
+}
+
+@keyframes error-slide-down {
+  from { opacity: 0; transform: translateY(-6px); max-height: 0; }
+  to { opacity: 1; transform: translateY(0); max-height: 40px; }
+}
+
+@keyframes border-pulse-emerald {
+  0% { box-shadow: 0 0 0 0 rgba(0, 222, 165, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 222, 165, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 222, 165, 0); }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes check-scale {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes scale-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Classes utilitárias de animação */
+.anim-slide-up { animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.anim-slide-down { animation: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.anim-fade-in { animation: fade-in 0.2s ease-out forwards; }
+.anim-crossfade { animation: fade-in 0.3s ease-out forwards; }
+.anim-scale-in { animation: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.anim-shake { animation: shake 0.3s ease-in-out; }
+.anim-slide-up-exit { animation: slide-up-exit 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.anim-glow-pulse { animation: glow-pulse 2s ease-in-out infinite; }
+.anim-glow-pulse-3 { animation: glow-pulse 2s ease-in-out 3; }
+.anim-check-scale { animation: check-scale 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.anim-scale-out { animation: scale-out 0.2s ease-in forwards; }
+.anim-fade-out { animation: fade-out 0.15s ease-in forwards; }
+.anim-skeleton { animation: skeleton-pulse 1.5s ease-in-out infinite; }
+.anim-error-enter { animation: error-slide-down 0.2s ease-out forwards; }
+.anim-border-pulse-emerald { animation: border-pulse-emerald 0.6s ease-out; }
+.anim-slide-in-right { animation: slide-in-right 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards; }
+
+/* Animação de respiração sutil para estados vazios */
+@keyframes breathing {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+.anim-breathing { animation: breathing 3s ease-in-out infinite; }
+
+/* Animação de barra de carregamento indeterminada (CaptureActionBar) */
+@keyframes loading-bar {
+  0% { width: 0%; margin-left: 0%; }
+  50% { width: 40%; margin-left: 30%; }
+  100% { width: 0%; margin-left: 100%; }
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translate(-50%, 4px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.anim-loading-bar { animation: loading-bar 1.5s ease-in-out infinite; }
+.anim-fade-in-up { animation: fade-in-up 0.2s ease-out forwards; }
+
+/* Classes de stagger para animações de entrada progressiva */
+.stagger-1 { animation-delay: 0ms; }
+.stagger-2 { animation-delay: 80ms; }
+.stagger-3 { animation-delay: 160ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 320ms; }
+
+/* Efeito shimmer para texto dinamico (ProcessingPage) */
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.animate-shimmer { animation: shimmer 3s ease-in-out infinite; }
+
+/* ============================================
+ * Acessibilidade — prefers-reduced-motion
+ * Suprime ou reduz todas as animações e transições quando
+ * o sistema operacional reporta preferência por movimento reduzido.
+ * Funcionalidade é mantida; apenas o movimento visual é removido.
+ * ============================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,30 @@
+// NOTA: Este tsconfig NÃO é mais usado para build do main process.
+// O build foi migrado para esbuild (scripts/build-main.ts).
+// Mantido apenas para typecheck (tsc --noEmit).
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022"],
+    "outDir": "dist/main",
+    "rootDir": "src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "moduleResolution": "node",
+    "types": ["node"],
+    "paths": {
+      "@lexato/types": ["./node_modules/@lexato/types/src/index.ts"],
+      "@lexato/shared-config": ["./node_modules/@lexato/shared-config/src/index.ts"]
+    }
+  },
+  "include": ["src/main/**/*", "src/shared/**/*"],
+  "exclude": ["node_modules", "dist", "src/renderer", "src/main/__tests__"]
+}

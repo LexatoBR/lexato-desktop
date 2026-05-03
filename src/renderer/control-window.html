@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' mediastream:;">
+  <title>Lexato — Controle de Captura</title>
+  <style>
+    /* ─── Reset e variáveis ──────────────────────────────────── */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --lexato-green: #00DEA5;
+      --lexato-green-hover: #00C896;
+      --lexato-green-dark: #00B287;
+      --bg-primary: #0D0F11;
+      --bg-secondary: #12151A;
+      --bg-tertiary: #1A1E24;
+      --text-primary: #F0F2F5;
+      --text-secondary: #8B95A5;
+      --text-muted: #5A6577;
+      --status-green: #22C55E;
+      --status-yellow: #EAB308;
+      --status-red: #EF4444;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0D0F11;
+      color: var(--text-primary);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ─── Container principal ────────────────────────────────── */
+    .control-window {
+      width: 100%;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 0;
+      overflow: hidden;
+      box-shadow: none;
+    }
+
+    /* ─── Cabeçalho arrastável ───────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      -webkit-app-region: drag;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ─── Indicador de gravação com pulso vermelho ────────────── */
+    .rec-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--status-red);
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--status-red);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .rec-dot.paused {
+      animation: none;
+      opacity: 0.4;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* ─── Timer de duração ───────────────────────────────────── */
+    .duration {
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      min-width: 48px;
+      text-align: right;
+    }
+
+    /* ─── Área de status ─────────────────────────────────────── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .status-badge {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-badge.green { background: var(--status-green); }
+    .status-badge.yellow { background: var(--status-yellow); }
+    .status-badge.red { background: var(--status-red); }
+
+    .network-icon {
+      width: 14px;
+      height: 14px;
+      opacity: 0.7;
+    }
+
+    /* ─── Área de botões ─────────────────────────────────────── */
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      position: relative;
+    }
+
+    .btn {
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 14px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      outline: none;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--lexato-green);
+      outline-offset: 2px;
+    }
+
+    .btn-capture {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-capture:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-finish {
+      background: var(--lexato-green);
+      color: var(--bg-primary);
+    }
+
+    .btn-finish:hover {
+      background: var(--lexato-green-hover);
+    }
+
+    .btn-cancel {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-cancel:hover {
+      color: var(--status-red);
+      border-color: rgba(239, 68, 68, 0.3);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .btn-icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* ─── Badge de contagem de frames marcados ───────────────── */
+    .frame-count {
+      display: none;
+      margin-left: 4px;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(0, 222, 165, 0.2);
+      color: var(--lexato-green);
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .frame-count.visible {
+      display: inline-flex;
+    }
+
+    /* ─── Feedback visual de frame marcado ────────────────────── */
+    .frame-feedback {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(0, 222, 165, 0.9);
+      color: var(--bg-primary);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .frame-feedback.show {
+      opacity: 1;
+      animation: feedbackSlideUp 0.3s ease-out;
+    }
+
+    @keyframes feedbackSlideUp {
+      from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ─── Estado pausado ─────────────────────────────────────── */
+    .paused-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: rgba(234, 179, 8, 0.1);
+      border-bottom: 1px solid rgba(234, 179, 8, 0.2);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--status-yellow);
+    }
+
+    .paused-banner.visible {
+      display: flex;
+    }
+
+    /* ─── Alerta de janela minimizada/fechada ────────────────── */
+    .window-alert {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .window-alert.minimized {
+      display: flex;
+      background: rgba(234, 179, 8, 0.1);
+      border-bottom: 1px solid rgba(234, 179, 8, 0.2);
+      color: var(--status-yellow);
+    }
+
+    .window-alert.closed {
+      display: flex;
+      background: rgba(239, 68, 68, 0.1);
+      border-bottom: 1px solid rgba(239, 68, 68, 0.2);
+      color: var(--status-red);
+    }
+
+    /* ─── Acessibilidade: prefers-reduced-motion ─────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      .rec-dot { animation: none; }
+      .frame-feedback.show { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="control-window">
+    <!-- Cabeçalho arrastável -->
+    <div class="header">
+      <div class="header-left">
+        <div class="rec-indicator">
+          <span class="rec-dot" id="recDot"></span>
+          <span id="recLabel">Gravando</span>
+        </div>
+      </div>
+      <div class="duration" id="duration">00:00</div>
+    </div>
+
+    <!-- Banner de pausa -->
+    <div class="paused-banner" id="pausedBanner">
+      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="4" width="4" height="16"></rect>
+        <rect x="14" y="4" width="4" height="16"></rect>
+      </svg>
+      Gravação pausada
+    </div>
+
+    <!-- Alerta de janela -->
+    <div class="window-alert" id="windowAlert"></div>
+
+    <!-- Barra de status -->
+    <div class="status-bar">
+      <div class="status-item">
+        <span class="status-badge green" id="windowBadge"></span>
+        <span id="windowStatusText">WhatsApp visível</span>
+      </div>
+      <div class="status-item">
+        <svg class="network-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h.01"></path>
+          <path d="M2 8.82a15 15 0 0 1 20 0"></path>
+          <path d="M5 12.859a10 10 0 0 1 14 0"></path>
+          <path d="M8.5 16.429a5 5 0 0 1 7 0"></path>
+        </svg>
+        <span id="networkCount">0 conexões</span>
+      </div>
+    </div>
+
+    <!-- Botões de ação -->
+    <div class="actions">
+      <!-- Feedback visual de frame marcado (aparece acima do botão) -->
+      <div class="frame-feedback" id="frameFeedback"></div>
+
+      <button class="btn btn-capture" id="btnCapture" title="Marca o instante atual da gravação para extração como imagem na prévia">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5"></path>
+        </svg>
+        Marcar Momento
+        <span class="frame-count" id="frameCount">0</span>
+      </button>
+      <button class="btn btn-finish" id="btnFinish" title="Concluir gravação e salvar evidência">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        Concluir Captura
+      </button>
+      <button class="btn btn-cancel" id="btnCancel" title="Cancelar gravação e descartar">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+        Cancelar
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Lógica da janela de controle de captura.
+     *
+     * Gerencia:
+     * - Atualização da interface com estado recebido do main process
+     * - MediaRecorder: getDisplayMedia() -> MediaRecorder -> chunks via controlAPI
+     * - Envio de ações do usuário ao main process
+     * - Feedback visual de frame marcado
+     */
+    (function () {
+      'use strict';
+
+      // ─── Elementos DOM ──────────────────────────────────────
+      const recDot = document.getElementById('recDot');
+      const recLabel = document.getElementById('recLabel');
+      const durationEl = document.getElementById('duration');
+      const windowBadge = document.getElementById('windowBadge');
+      const windowStatusText = document.getElementById('windowStatusText');
+      const networkCount = document.getElementById('networkCount');
+      const pausedBanner = document.getElementById('pausedBanner');
+      const windowAlert = document.getElementById('windowAlert');
+      const btnCapture = document.getElementById('btnCapture');
+      const btnFinish = document.getElementById('btnFinish');
+      const btnCancel = document.getElementById('btnCancel');
+      const frameFeedback = document.getElementById('frameFeedback');
+      const frameCount = document.getElementById('frameCount');
+
+      // ─── Estado local ───────────────────────────────────────
+      let mediaRecorder = null;
+      let mediaStream = null;
+      let markedFrames = 0;
+      let feedbackTimer = null;
+
+      // ─── Formatação de duração ──────────────────────────────
+      function formatDuration(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      }
+
+      // ─── Feedback visual de frame marcado ───────────────────
+      function showFrameFeedback(timestamp) {
+        if (!frameFeedback) return;
+
+        // Limpa timer anterior se existir
+        if (feedbackTimer) {
+          clearTimeout(feedbackTimer);
+        }
+
+        frameFeedback.textContent = timestamp;
+        frameFeedback.classList.add('show');
+
+        feedbackTimer = setTimeout(function () {
+          frameFeedback.classList.remove('show');
+          feedbackTimer = null;
+        }, 2000);
+      }
+
+      // ─── Atualização do badge de frames ─────────────────────
+      function updateFrameCount() {
+        if (!frameCount) return;
+        frameCount.textContent = String(markedFrames);
+        if (markedFrames > 0) {
+          frameCount.classList.add('visible');
+        } else {
+          frameCount.classList.remove('visible');
+        }
+      }
+
+      // ─── Atualização da interface ───────────────────────────
+      function updateUI(state) {
+        // Duração
+        durationEl.textContent = formatDuration(state.duration);
+
+        // Indicador de gravação
+        if (state.isPaused) {
+          recDot.classList.add('paused');
+          recLabel.textContent = 'Pausado';
+          pausedBanner.classList.add('visible');
+        } else if (state.isRecording) {
+          recDot.classList.remove('paused');
+          recLabel.textContent = 'Gravando';
+          pausedBanner.classList.remove('visible');
+        }
+
+        // Status da janela WhatsApp
+        windowBadge.className = 'status-badge';
+        windowAlert.className = 'window-alert';
+        windowAlert.textContent = '';
+
+        switch (state.windowStatus) {
+          case 'visible':
+            windowBadge.classList.add('green');
+            windowStatusText.textContent = 'WhatsApp visível';
+            break;
+          case 'minimized':
+            windowBadge.classList.add('yellow');
+            windowStatusText.textContent = 'WhatsApp minimizado';
+            windowAlert.className = 'window-alert minimized';
+            windowAlert.textContent = 'Janela minimizada — captura pode ficar em branco';
+            break;
+          case 'closed':
+            windowBadge.classList.add('red');
+            windowStatusText.textContent = 'WhatsApp fechado';
+            windowAlert.className = 'window-alert closed';
+            windowAlert.textContent = 'Janela fechada — gravação pausada';
+            break;
+        }
+
+        // Conexões de rede
+        var count = state.networkConnections;
+        networkCount.textContent = count === 1 ? '1 conexão' : count + ' conexões';
+      }
+
+      // ─── Listeners de botões ────────────────────────────────
+      btnCapture.addEventListener('click', function () {
+        console.log('[CONTROL_WINDOW_HTML] Botão MARCAR MOMENTO clicado');
+        markedFrames++;
+        updateFrameCount();
+        window.controlAPI.sendAction('capture-frame');
+      });
+
+      btnFinish.addEventListener('click', function () {
+        console.log('[CONTROL_WINDOW_HTML] Botão CONCLUIR CAPTURA clicado');
+        stopMediaRecorder();
+        window.controlAPI.sendAction('finish');
+      });
+
+      btnCancel.addEventListener('click', function () {
+        console.log('[CONTROL_WINDOW_HTML] Botão CANCELAR clicado');
+        stopMediaRecorder();
+        window.controlAPI.sendAction('cancel');
+      });
+
+      // ─── MediaRecorder ──────────────────────────────────────
+
+      /**
+       * Inicia captura via getDisplayMedia() e MediaRecorder.
+       * O setDisplayMediaRequestHandler no main process retorna
+       * a source da janela do WhatsApp.
+       */
+      async function startMediaRecorder() {
+        try {
+          mediaStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false,
+          });
+
+          // Configura MediaRecorder com VP9
+          var mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+            ? 'video/webm;codecs=vp9'
+            : 'video/webm';
+
+          mediaRecorder = new MediaRecorder(mediaStream, {
+            mimeType: mimeType,
+            videoBitsPerSecond: 2500000,
+          });
+
+          mediaRecorder.ondataavailable = function (event) {
+            if (event.data && event.data.size > 0) {
+              event.data.arrayBuffer().then(function (buffer) {
+                window.controlAPI.sendRecordingChunk(buffer);
+              });
+            }
+          };
+
+          mediaRecorder.onstop = function () {
+            cleanupMediaStream();
+          };
+
+          // Inicia gravação com chunks de 1 segundo
+          mediaRecorder.start(1000);
+        } catch (err) {
+          // Falha ao obter stream — notifica main process
+          console.error('Falha ao iniciar MediaRecorder:', err);
+          window.controlAPI.sendAction('cancel');
+        }
+      }
+
+      /**
+       * Para o MediaRecorder e limpa o stream.
+       */
+      function stopMediaRecorder() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+        cleanupMediaStream();
+      }
+
+      /**
+       * Limpa tracks do MediaStream.
+       */
+      function cleanupMediaStream() {
+        if (mediaStream) {
+          mediaStream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+          mediaStream = null;
+        }
+      }
+
+      // ─── Inicialização ──────────────────────────────────────
+
+      console.log('[CONTROL_WINDOW_HTML] Inicializando...');
+      console.log('[CONTROL_WINDOW_HTML] window.controlAPI:', typeof window.controlAPI);
+      console.log('[CONTROL_WINDOW_HTML] window.controlAPI keys:', window.controlAPI ? Object.keys(window.controlAPI) : 'UNDEFINED');
+
+      if (!window.controlAPI) {
+        console.error('[CONTROL_WINDOW_HTML] ERRO: window.controlAPI não disponível! Preload não carregou.');
+        document.body.innerHTML = '<div style="color:red;padding:20px;font-size:14px;">ERRO: Preload não carregou. Verifique o console.</div>';
+        return;
+      }
+
+      // Registra listener para atualizações de estado
+      window.controlAPI.onStateUpdate(updateUI);
+
+      // Registra listener para feedback de frame marcado
+      window.controlAPI.onFrameMarked(function (timestamp) {
+        console.log('[CONTROL_WINDOW_HTML] Frame marcado em:', timestamp);
+        showFrameFeedback(timestamp);
+      });
+
+      // Sinaliza que a janela está pronta e inicia MediaRecorder
+      window.controlAPI.ready();
+      startMediaRecorder();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{
+  "description": "RDAP bootstrap file for Domain Name System registrations",
+  "publication": "2026-03-23T19:00:02Z",
+  "version": "1.0",
+  "services": [
+    [
+      ["com", "net"],
+      ["https://rdap.verisign.com/com/v1/", "https://rdap.verisign.com/net/v1/"]
+    ],
+    [
+      ["org"],
+      ["https://rdap.org.nic.org/"]
+    ],
+    [
+      ["br"],
+      ["https://rdap.registro.br/"]
+    ],
+    [
+      ["uk"],
+      ["https://rdap.nominet.uk/uk/"]
+    ],
+    [
+      ["de"],
+      ["https://rdap.denic.de/"]
+    ],
+    [
+      ["fr"],
+      ["https://rdap.nic.fr/"]
+    ],
+    [
+      ["au"],
+      ["https://rdap.cctld.au/rdap/"]
+    ],
+    [
+      ["jp"],
+      ["https://rdap.jprs.jp/"]
+    ],
+    [
+      ["io"],
+      ["https://rdap.nic.io/"]
+    ],
+    [
+      ["app", "dev", "page"],
+      ["https://rdap.nic.google/"]
+    ],
+    [
+      ["info"],
+      ["https://rdap.afilias.net/rdap/info/"]
+    ],
+    [
+      ["me"],
+      ["https://rdap.nic.me/"]
+    ],
+    [
+      ["tv"],
+      ["https://rdap.verisign.com/tv/v1/"]
+    ],
+    [
+      ["cc"],
+      ["https://rdap.verisign.com/cc/v1/"]
+    ],
+    [
+      ["eu"],
+      ["https://rdap.eurid.eu/"]
+    ],
+    [
+      ["nl"],
+      ["https://rdap.sidn.nl/"]
+    ],
+    [
+      ["ru"],
+      ["https://rdap.tcinet.ru/"]
+    ]
+  ]
+}

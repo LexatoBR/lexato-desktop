@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Permissões mínimas para Lexato Desktop -->
+
+  <!-- Necessário para V8/Chromium JIT compilation -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+
+  <!-- Necessário para módulos nativos (hash-wasm WebAssembly) -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+
+  <!-- Necessário para Electron carregar frameworks com assinatura diferente do app -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+
+  <!-- Necessário para captura de áudio durante gravação de tela -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+
+  <!-- Necessário para acesso à rede (APIs, S3, blockchain, Supabase) -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+</dict>
+</plist>

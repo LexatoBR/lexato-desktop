@@ -1,0 +1,51 @@
+{
+  "hostname": "www.google.com",
+  "rootDomain": "google.com",
+  "resolvedAt": "2026-03-28T09:25:00.000Z",
+  "resolverUsed": "system",
+  "durationMs": 42,
+  "addresses": ["142.250.217.110"],
+  "aRecords": [
+    { "address": "142.250.217.110", "ttl": 252 }
+  ],
+  "aaaaRecords": [
+    { "address": "2607:f8b0:4008:806::200e", "ttl": 227 }
+  ],
+  "mxRecords": [
+    { "exchange": "smtp.google.com", "priority": 10 }
+  ],
+  "txtRecords": [
+    "v=spf1 include:_spf.google.com ~all",
+    "apple-domain-verification=30afIBcvSuDV2PLX",
+    "MS=E4A68B9AB2BB9670BCE15412F62916164C0B20BB",
+    "docusign=05958488-4752-4ef2-95eb-aa7ba8a3bd0e",
+    "docusign=1b0a6754-49b1-4db5-8540-d2c12664b289",
+    "facebook-domain-verification=22rm551cu4k0ab0bxsw536tlds4h95",
+    "onetrust-domain-verification=0d477fe608074e6f9c12bca7826035cc",
+    "onetrust-domain-verification=6d685f1d41a94696ad7ef771f68993e0",
+    "globalsign-smime-dv=CDYX+XFHUw2wml6/Gb8+59BsH31KzUr6c1l2BPvqKX8=",
+    "google-site-verification=4ibFUgB-wXLQ_S7vsXVomSTVamuOXBiVAzpR5IZ87D0",
+    "google-site-verification=TV9-DBe4R80X4v0M4U_bd_J9cpOJM0nikft0jAgjmsQ",
+    "google-site-verification=wD8N7i1JTNTkezJ49swvWW48f8_9xveREV4oB-0Hf5o",
+    "cisco-ci-domain-verification=47c38bc8c4b74b7233e9053220c1bbe76bcc1cd33c7acf7acd36cd6a5332004b"
+  ],
+  "nsRecords": [
+    "ns1.google.com",
+    "ns2.google.com",
+    "ns3.google.com",
+    "ns4.google.com"
+  ],
+  "soaRecord": {
+    "nsname": "ns1.google.com",
+    "hostmaster": "dns-admin.google.com",
+    "serial": 898503807,
+    "refresh": 900,
+    "retry": 900,
+    "expire": 1800,
+    "minttl": 60
+  },
+  "caaRecords": [
+    { "critical": 0, "issue": "pki.goog" }
+  ],
+  "failedTypes": []
+}

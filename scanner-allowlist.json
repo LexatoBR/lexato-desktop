@@ -1,0 +1,61 @@
+{
+  "description": "Allowlist centralizada para o scanner de segredos do repositório open source Lexato Desktop. Cada entrada documenta o motivo pelo qual o achado é um falso positivo.",
+  "version": "1.0.0",
+  "ignoredFiles": [
+    {
+      "path": "scripts/scan-secrets.ts",
+      "reason": "O próprio scanner contém os padrões regex que busca (definições de detecção)"
+    },
+    {
+      "path": "scripts/__tests__/scan-secrets.test.ts",
+      "reason": "Testes do scanner com tokens e padrões falsos para validação"
+    }
+  ],
+  "rules": [
+    {
+      "pathPattern": "__tests__/",
+      "allowedPatterns": ["Token JWT", "String base64 longa", "Fingerprint SPKI", "Chave AWS", "Token Stripe", "Token GitHub", "Chave Supabase", "ID de infraestrutura"],
+      "reason": "Testes unitários contêm tokens falsos, hashes de teste e fixtures para validação de segurança"
+    },
+    {
+      "pathPattern": "/fixtures/",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Fixtures de teste com dados simulados (certificados, respostas DNS)"
+    },
+    {
+      "pathPattern": "\\.svg$",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Arquivos SVG contêm paths e dados gráficos codificados em base64"
+    },
+    {
+      "pathPattern": "\\.css$",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "CSS com backgrounds e fontes inline em data URIs base64"
+    },
+    {
+      "pathPattern": "/pages/",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Componentes React com ícones SVG inline em data URIs"
+    },
+    {
+      "pathPattern": "/hooks/",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Hooks React com ícones SVG inline em data URIs"
+    },
+    {
+      "pathPattern": "desktop-notification-manager\\.ts$",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Ícones de notificação do sistema embutidos como data URIs base64"
+    },
+    {
+      "pathPattern": "window-mode-manager\\.ts$",
+      "allowedPatterns": ["String base64 longa"],
+      "reason": "Ícones de modo de janela embutidos como data URIs base64"
+    },
+    {
+      "pathPattern": "docs/certificate-pinning",
+      "allowedPatterns": ["String base64 longa", "Fingerprint SPKI"],
+      "reason": "Documentação de certificate pinning com hashes de CAs públicas (Let's Encrypt, DigiCert, GlobalSign)"
+    }
+  ]
+}

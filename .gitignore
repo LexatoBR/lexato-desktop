@@ -1,0 +1,45 @@
+# Dependências
+node_modules/
+
+# Artefatos de build
+dist/
+release/
+*.js.map
+
+# Variáveis de ambiente
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Instaladores e binários
+*.dmg
+*.exe
+*.AppImage
+*.deb
+*.rpm
+*.snap
+*.msi
+*.pkg
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDEs e editores
+.vscode/
+.idea/
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+*.log
+logs/
+
+# Cache
+.cache/
+.temp/

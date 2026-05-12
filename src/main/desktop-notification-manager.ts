@@ -238,8 +238,12 @@ export class DesktopNotificationManager {
     const token = await authManager.getToken();
 
     if (!token) {
-      logger.error('Nenhum token disponível — não é possível conectar ao Realtime');
-      this.scheduleReconnect();
+      // Token ausente no momento da conexao nao e um erro fatal:
+      // significa que o usuario esta deslogado ou o keychain ainda nao
+      // propagou o token salvo. Logamos em nivel info e paramos o loop.
+      // O AuthManager vai chamar start() novamente apos login bem-sucedido.
+      logger.info('Token indisponivel para Realtime — listener em pausa ate novo login');
+      this.isRunning = false;
       return;
     }
 

@@ -157,7 +157,33 @@ export class ProcessScanner {
         });
 
         if (response.ok) {
-          const remote = (await response.json()) as ProcessBlacklist;
+          // O endpoint GET /v1/process-blacklist e envolvido pelo middleware
+          // do backend como { success: true, data: {...} }. Tentamos primeiro
+          // extrair o campo .data; se nao existir, assumimos formato flat
+          // (compatibilidade com endpoints que nao passam pelo middleware).
+          const raw = (await response.json()) as
+            | { success?: boolean; data?: ProcessBlacklist }
+            | ProcessBlacklist;
+          const remote = (raw && typeof raw === 'object' && 'data' in raw && raw.data)
+            ? raw.data as ProcessBlacklist
+            : raw as ProcessBlacklist;
+
+          // Validacao de shape: blacklist remota invalida (faltando campos ou
+          // tipos errados) e tratada como servidor inacessivel. Evita que a
+          // Etapa 4 do PISA quebre com 'remote.windows is not iterable'.
+          if (!remote
+              || !Array.isArray(remote.windows)
+              || !Array.isArray(remote.macos)
+              || !Array.isArray(remote.linux)) {
+            log.warn('Blacklist remota com formato invalido — usando DEFAULT_BLACKLIST', {
+              hasData: raw !== null && raw !== undefined,
+              windowsType: Array.isArray(remote?.windows) ? 'array' : typeof remote?.windows,
+              macosType: Array.isArray(remote?.macos) ? 'array' : typeof remote?.macos,
+              linuxType: Array.isArray(remote?.linux) ? 'array' : typeof remote?.linux,
+            });
+            return null;
+          }
+
           this.cachedRemoteBlacklist = remote;
           this.lastFetchTime = Date.now();
           log.info('Blacklist remota carregada com sucesso');
@@ -208,11 +234,17 @@ export class ProcessScanner {
       return this.blacklist;
     }
 
-    // Merge via spread — união de padrões locais e remotos
+    // Defesa em profundidade: mesmo apos a validacao em fetchRemoteBlacklist,
+    // garantimos que os campos sao arrays antes do spread. Se remoto for
+    // incompleto, usamos array vazio como fallback por campo.
+    const remoteWindows = Array.isArray(remote.windows) ? remote.windows : [];
+    const remoteMacos = Array.isArray(remote.macos) ? remote.macos : [];
+    const remoteLinux = Array.isArray(remote.linux) ? remote.linux : [];
+
     return {
-      windows: [...this.blacklist.windows, ...remote.windows],
-      macos: [...this.blacklist.macos, ...remote.macos],
-      linux: [...this.blacklist.linux, ...remote.linux],
+      windows: [...this.blacklist.windows, ...remoteWindows],
+      macos: [...this.blacklist.macos, ...remoteMacos],
+      linux: [...this.blacklist.linux, ...remoteLinux],
     };
   }
 

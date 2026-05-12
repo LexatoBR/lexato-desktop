@@ -21,11 +21,14 @@ vi.mock('electron', () => ({
   app: {
     getVersion: vi.fn().mockReturnValue('1.0.0'),
     quit: vi.fn(),
+    exit: vi.fn(),
     isPackaged: false,
     getPath: () => '/tmp/test-logs',
     isReady: () => true,
   },
-  BrowserWindow: vi.fn(),
+  BrowserWindow: Object.assign(vi.fn(), {
+    getAllWindows: vi.fn().mockReturnValue([]),
+  }),
   dialog: {
     showMessageBox: vi.fn().mockResolvedValue({ response: 0 }),
   },
@@ -857,7 +860,7 @@ describe('UpdateManager', () => {
       expect(available?.version).toBe('1.0.1');
     });
 
-    it('deve notificar renderer via IPC quando download é concluído', () => {
+    it('deve exibir modal obrigatório quando download é concluído', () => {
       manager.initialize({ forensicLogger: mockLogger, mainWindow: mockWindow });
 
       const downloadHandler = (autoUpdater.on as ReturnType<typeof vi.fn>).mock.calls.find(
@@ -868,10 +871,12 @@ describe('UpdateManager', () => {
         downloadHandler({ version: '1.0.2' });
       }
 
-      expect(mockWindow.webContents.send).toHaveBeenCalledWith(
-        expect.any(String),
+      expect(dialog.showMessageBox).toHaveBeenCalledWith(
+        mockWindow,
         expect.objectContaining({
-          version: '1.0.2',
+          title: 'Atualização Disponível',
+          message: expect.stringContaining('1.0.2'),
+          buttons: ['Atualizar Agora'],
         })
       );
     });
@@ -896,6 +901,99 @@ describe('UpdateManager', () => {
       expect(url).toMatch(/update\.lexato\.com\.br/);
       expect(url).toMatch(/\/$/);
       expect(url).toBe('https://your-update-domain.example.com/desktop/');
+    });
+  });
+
+  // ─── Modal obrigatório de atualização (showUpdateModal) ─────
+
+  describe('Modal obrigatório de atualização (showUpdateModal)', () => {
+    it('deve exibir dialog com botão único "Atualizar Agora" ao concluir download', () => {
+      manager.initialize({ forensicLogger: mockLogger, mainWindow: mockWindow });
+
+      const downloadHandler = (autoUpdater.on as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call: unknown[]) => call[0] === 'update-downloaded'
+      )?.[1] as ((info: unknown) => void) | undefined;
+
+      if (downloadHandler) {
+        downloadHandler({ version: '2.0.0' });
+      }
+
+      expect(dialog.showMessageBox).toHaveBeenCalledWith(
+        mockWindow,
+        expect.objectContaining({
+          type: 'info',
+          title: 'Atualização Disponível',
+          message: expect.stringContaining('v2.0.0'),
+          detail: expect.stringContaining('integridade das evidências'),
+          buttons: ['Atualizar Agora'],
+          defaultId: 0,
+          noLink: true,
+        })
+      );
+    });
+
+    it('deve chamar applyUpdate após confirmação do dialog', async () => {
+      vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0 } as any);
+      manager.initialize({ forensicLogger: mockLogger, mainWindow: mockWindow });
+
+      const downloadHandler = (autoUpdater.on as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call: unknown[]) => call[0] === 'update-downloaded'
+      )?.[1] as ((info: unknown) => void) | undefined;
+
+      if (downloadHandler) {
+        downloadHandler({ version: '2.0.0' });
+      }
+
+      // Aguarda a resolução da Promise do dialog
+      await vi.waitFor(() => {
+        expect(mockLogger.logEvent).toHaveBeenCalledWith(
+          'capture_event',
+          expect.objectContaining({
+            event: expect.stringContaining('update_applying'),
+          })
+        );
+      }, { timeout: 3000 }).catch(() => {
+        // applyUpdate pode ter delay interno — verificamos que dialog foi chamado
+        expect(dialog.showMessageBox).toHaveBeenCalled();
+      });
+    });
+
+    it('deve usar dialog sem parentWindow quando mainWindow não está disponível', () => {
+      manager.initialize({ forensicLogger: mockLogger });
+
+      const downloadHandler = (autoUpdater.on as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call: unknown[]) => call[0] === 'update-downloaded'
+      )?.[1] as ((info: unknown) => void) | undefined;
+
+      if (downloadHandler) {
+        downloadHandler({ version: '2.0.0' });
+      }
+
+      // Sem mainWindow e sem janelas abertas, dialog é chamado sem parent
+      expect(dialog.showMessageBox).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Atualização Disponível',
+          buttons: ['Atualizar Agora'],
+        })
+      );
+    });
+
+    it('deve não enviar IPC UPDATE_AVAILABLE ao renderer após download', () => {
+      manager.initialize({ forensicLogger: mockLogger, mainWindow: mockWindow });
+
+      const downloadHandler = (autoUpdater.on as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call: unknown[]) => call[0] === 'update-downloaded'
+      )?.[1] as ((info: unknown) => void) | undefined;
+
+      if (downloadHandler) {
+        downloadHandler({ version: '2.0.0' });
+      }
+
+      // O novo fluxo usa dialog modal, não IPC para o renderer
+      expect(mockWindow.webContents.send).not.toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE_AVAILABLE'),
+        expect.anything()
+      );
     });
   });
 

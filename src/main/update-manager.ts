@@ -68,7 +68,8 @@ export function resolveUpdateUrl(): string {
 
 /**
  * URL base para auto-update do desktop (electron-updater).
- * Aponta para a CDN onde os manifestos latest-*.yml são publicados.
+ * Aponta para AWS CloudFront (origem S3 lexato-prod-releases) onde os manifestos
+ * latest-*.yml são publicados. Migrado de CDN em 2026-05-11 (audit 32).
  * Resolvida via `resolveUpdateUrl()` com trailing slash garantido.
  */
 const UPDATE_URL = resolveUpdateUrl();
@@ -195,7 +196,7 @@ export class UpdateManager {
     // Não permite downgrade (segurança)
     this.updater.allowDowngrade = false;
 
-    // Endpoint da CDN onde os manifestos latest-*.yml são publicados
+    // Endpoint AWS CloudFront onde os manifestos latest-*.yml são publicados
     this.updater.setFeedURL({
       provider: 'generic',
       url: UPDATE_URL,
@@ -285,7 +286,7 @@ export class UpdateManager {
     // Re-registra listeners (necessário quando mocks são limpos entre testes)
     this.setupListeners();
 
-    logger.warn('UpdateManager inicializado', {
+    logger.warn('UpdateManager inicializado — auto-update macOS fix ativo', {
       feedUrl: UPDATE_URL,
       currentVersion: app.getVersion(),
       platform: process.platform,
@@ -480,15 +481,22 @@ export class UpdateManager {
   }
 
   /**
-   * Manipula evento de download concluído
+   * Manipula evento de download concluído.
+   *
+   * Exibe modal OBRIGATÓRIO para o usuário atualizar imediatamente.
+   * O fluxo "será aplicada ao reiniciar" foi removido — agora a atualização
+   * é forçada via dialog modal com botão único "Atualizar Agora".
    *
    * @param info - Informações da atualização baixada
    */
   private handleUpdateDownloaded(info: UpdateDownloadedEvent): void {
     this.updateDownloaded = true;
 
-    logger.warn('Atualização baixada com sucesso', {
+    logger.warn('[AUTO-UPDATE] Download concluído — exibindo modal obrigatório', {
       version: info.version,
+      currentVersion: app.getVersion(),
+      platform: process.platform,
+      autoInstallOnAppQuit: true,
     });
 
     this.sendTelemetry({
@@ -498,22 +506,44 @@ export class UpdateManager {
 
     this.logEvent('update_downloaded', `Atualização baixada: ${info.version}`);
 
-    // Exibe notificação
-    if (this.mainWindow) {
-      this.mainWindow.webContents.send(
-        IPC_MAIN_TO_RENDERER.UPDATE_AVAILABLE,
-        {
-          version: info.version,
-          message: 'Atualização disponível — será aplicada ao reiniciar',
-        }
-      );
-    }
+    // Exibe modal obrigatório — botão único "Atualizar Agora"
+    this.showUpdateModal(info.version);
+  }
 
-    // Se for atualização obrigatória, reinicia imediatamente
-    if (this.availableUpdate?.mandatory) {
-      setTimeout(() => {
+  /**
+   * Exibe modal obrigatório de atualização.
+   *
+   * O dialog é MODAL (bloqueante) com botão único para forçar a atualização.
+   * Ao clicar, chama `applyUpdate()` imediatamente.
+   *
+   * @param version - Versão da atualização disponível
+   */
+  private showUpdateModal(version: string): void {
+    const parentWindow = this.mainWindow ?? BrowserWindow.getAllWindows()[0] ?? null;
+
+    logger.warn('[AUTO-UPDATE] Exibindo modal obrigatório de atualização', {
+      version,
+      hasParentWindow: !!parentWindow,
+    });
+
+    const dialogOptions = {
+      type: 'info' as const,
+      title: 'Atualização Disponível',
+      message: `Uma nova versão do Lexato Desktop está disponível (v${version})`,
+      detail: 'Para garantir a integridade das evidências, é necessário atualizar antes de continuar.',
+      buttons: ['Atualizar Agora'],
+      defaultId: 0,
+      noLink: true,
+    };
+
+    if (parentWindow) {
+      dialog.showMessageBox(parentWindow, dialogOptions).then(() => {
         this.applyUpdate();
-      }, 2000);
+      });
+    } else {
+      dialog.showMessageBox(dialogOptions).then(() => {
+        this.applyUpdate();
+      });
     }
   }
 
@@ -656,7 +686,19 @@ export class UpdateManager {
   }
 
   /**
-   * Aplica a atualização baixada e reinicia o aplicativo
+   * Aplica a atualização baixada e reinicia o aplicativo.
+   *
+   * No macOS, o Squirrel.Mac (ShipIt) precisa que o processo do app esteja
+   * completamente encerrado para substituir o .app bundle. O `quitAndInstall()`
+   * do electron-updater chama `app.quit()` internamente, mas handlers de
+   * `window-all-closed` (que no macOS retorna sem encerrar) e janelas com
+   * `event.preventDefault()` no close podem impedir o encerramento.
+   *
+   * Solução: após chamar `quitAndInstall()`, forçamos `app.exit(0)` com um
+   * delay curto para garantir que o ShipIt já foi iniciado e o processo morre.
+   *
+   * @see https://github.com/electron-userland/electron-builder/issues/3271
+   * @see https://github.com/electron/electron/issues/15453
    */
   async applyUpdate(): Promise<void> {
     if (!this.updateDownloaded) {
@@ -672,8 +714,12 @@ export class UpdateManager {
       return;
     }
 
-    logger.warn('Aplicando atualização e reiniciando', {
-      version: this.availableUpdate?.version,
+    logger.warn('[AUTO-UPDATE] Iniciando aplicação de atualização', {
+      currentVersion: app.getVersion(),
+      targetVersion: this.availableUpdate?.version,
+      platform: process.platform,
+      arch: process.arch,
+      isPackaged: app.isPackaged,
     });
 
     this.sendTelemetry({
@@ -686,8 +732,43 @@ export class UpdateManager {
     // Aguarda um pouco para garantir que logs foram persistidos
     await new Promise((resolve) => setTimeout(resolve, 500));
 
-    // Aplica atualização e reinicia
-    this.updater.quitAndInstall();
+    // No macOS, destrói todas as janelas antes de chamar quitAndInstall()
+    // para evitar que handlers de 'close' com preventDefault bloqueiem o quit.
+    if (process.platform === 'darwin') {
+      try {
+        const windows = BrowserWindow.getAllWindows();
+        logger.warn('[AUTO-UPDATE] macOS: destruindo janelas antes do quitAndInstall', {
+          windowCount: windows.length,
+        });
+        for (const win of windows) {
+          win.removeAllListeners('close');
+          win.destroy();
+        }
+        logger.warn('[AUTO-UPDATE] macOS: todas as janelas destruídas');
+      } catch (err) {
+        logger.warn('[AUTO-UPDATE] macOS: erro ao destruir janelas (não-fatal)', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    logger.warn('[AUTO-UPDATE] Chamando quitAndInstall(false, true)', {
+      targetVersion: this.availableUpdate?.version,
+    });
+
+    // Aplica atualização e reinicia.
+    // isSilent=false (mostra progresso), isForceRunAfter=true (relança após instalar)
+    this.updater.quitAndInstall(false, true);
+
+    // Força encerramento IMEDIATO do processo.
+    // O ShipIt (Squirrel.Mac) já foi iniciado pelo quitAndInstall() acima.
+    // Sem delay — o processo deve morrer imediatamente para evitar
+    // "App Still Running Error" no macOS.
+    logger.warn('[AUTO-UPDATE] Forçando app.exit(0) — ShipIt deve assumir', {
+      targetVersion: this.availableUpdate?.version,
+      pid: process.pid,
+    });
+    app.exit(0);
   }
 
   /**

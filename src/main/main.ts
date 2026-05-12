@@ -5,7 +5,7 @@ import { validateEnvironment } from './env-validator';
 // Não é mais necessário carregar .env em runtime — o env-loader foi removido.
 validateEnvironment();
 
-import { app, BrowserWindow, desktopCapturer, Menu, session, protocol, net, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, Menu, session, protocol, net, ipcMain, shell } from 'electron';
 
 // Desabilita bloqueio de cookies de terceiros no Chromium.
 // Necessário porque o Electron carrega your-app-domain.example.com (modo web) que faz
@@ -25,6 +25,7 @@ import { statfs } from 'fs/promises';
 import { createLogger } from './logger';
 import { createObservabilityLogger } from './observability-logger';
 import { DesktopNotificationManager } from './desktop-notification-manager';
+import { fetchDesktopConfig } from './desktop-config-fetcher';
 import { UpdateManager } from './update-manager';
 import { registerDiagnosticsHandlers } from './ipc-diagnostics-handlers';
 import { saveDiagnosticsReport } from './diagnostics-history';
@@ -470,6 +471,66 @@ ipcMain.handle(IPC_DESKTOP_BRIDGE.OPEN_PERMISSION_SETTINGS, async (event, permis
   }
 });
 
+// ─── Handler IPC: desktop:get-geolocation ───────────────────────
+// Obtém geolocalização do usuário via IP lookup no main process.
+// Usa ip-api.com (gratuito, sem chave) como fonte primária.
+// Retorna dados no formato GeoLocationData esperado pelo hook use-geolocation.
+// Independente de permissões do navegador (CoreLocation/Google Geolocation API).
+ipcMain.handle(IPC_DESKTOP_BRIDGE.GET_GEOLOCATION, async (event) => {
+  const senderUrl = event.senderFrame?.url ?? '';
+
+  if (!isAllowedWebOrigin(senderUrl)) {
+    logger.warn('get-geolocation rejeitado — origem inválida:', senderUrl);
+    return null;
+  }
+
+  try {
+    // ip-api.com retorna dados completos de geolocalização por IP (gratuito para uso não-comercial)
+    const response = await net.fetch(
+      'http://ip-api.com/json/?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,query,mobile,proxy,hosting',
+      { method: 'GET' },
+    );
+
+    if (!response.ok) {
+      logger.warn('get-geolocation — ip-api.com retornou status:', response.status);
+      return null;
+    }
+
+    const data = await response.json() as Record<string, unknown>;
+
+    if (data.status !== 'success') {
+      logger.warn('get-geolocation — ip-api.com retornou erro:', data.message);
+      return null;
+    }
+
+    // Mapear para formato GeoLocationData do hook use-geolocation
+    const geoData = {
+      ip: data.query as string,
+      country: data.country as string,
+      countryCode: data.countryCode as string,
+      region: data.regionName as string,
+      city: data.city as string,
+      latitude: data.lat as number,
+      longitude: data.lon as number,
+      isp: data.isp as string,
+      source: 'ip-geolocation' as const,
+      asn: data.as as string,
+      asnOrg: data.org as string,
+      ipType: data.hosting ? 'datacenter' as const
+        : data.mobile ? 'mobile' as const
+        : 'residential' as const,
+      vpnDetected: (data.proxy as boolean) || false,
+      postalCode: data.zip as string,
+    };
+
+    logger.debug('get-geolocation — dados obtidos com sucesso:', geoData.city, geoData.country);
+    return geoData;
+  } catch (err) {
+    logger.error('Erro ao obter geolocalização:', err);
+    return null;
+  }
+});
+
 // ─── Menu da aplicação — pt-BR com atalhos nativos do macOS ──────────
 // No macOS, atalhos de edição (Cmd+C/V/X/A/Z) são roteados pelo sistema
 // de menus. Menu.setApplicationMenu(null) remove o menu e quebra esses
@@ -483,6 +544,32 @@ const appMenu = Menu.buildFromTemplate([
         label: app.name,
         submenu: [
           { role: 'about' as const, label: 'Sobre o Lexato' },
+          {
+            label: 'Buscar Atualizações...',
+            click: async () => {
+              try {
+                const updateManager = UpdateManager.getInstance();
+                const result = await updateManager.checkForUpdatesManual();
+                if (result.updateAvailable && result.isDownloaded) {
+                  // Update já baixado — aplica imediatamente
+                  updateManager.applyUpdate();
+                } else if (!result.updateAvailable) {
+                  // Sem atualização disponível — informa o usuário
+                  dialog.showMessageBox({
+                    type: 'info',
+                    title: 'Sem Atualizações',
+                    message: 'Você está usando a versão mais recente do Lexato Desktop.',
+                    detail: `Versão atual: ${result.currentVersion}`,
+                    buttons: ['OK'],
+                  });
+                }
+                // Se updateAvailable && !isDownloaded, o download está em andamento
+                // e o modal será exibido automaticamente quando concluir
+              } catch (err) {
+                logger.error('Erro ao buscar atualizações manualmente:', err);
+              }
+            },
+          },
           { type: 'separator' as const },
           { role: 'services' as const, label: 'Serviços' },
           { type: 'separator' as const },
@@ -543,6 +630,23 @@ const appMenu = Menu.buildFromTemplate([
   },
 ]);
 Menu.setApplicationMenu(appMenu);
+
+// ─── Geolocalização: injetar Google API Key para Windows/Linux ──────────
+// No macOS, o Chromium usa CoreLocation (GPS nativo) e não precisa da chave.
+// No Windows/Linux, o Chromium usa a Google Geolocation API (rede) que requer
+// GOOGLE_API_KEY definida antes de qualquer janela ser aberta.
+// A chave é buscada do backend via desktop-config-fetcher (cache 24h).
+// Se indisponível, o fallback é geolocalização por IP (ip-api.com).
+if (process.platform !== 'darwin') {
+  fetchDesktopConfig().then((config) => {
+    if (config?.googleGeolocationApiKey) {
+      process.env.GOOGLE_API_KEY = config.googleGeolocationApiKey;
+      logger.debug('Google API Key injetada para geolocalização (Windows/Linux)');
+    }
+  }).catch(() => {
+    // Falha silenciosa — geolocalização por IP será usada como fallback
+  });
+}
 
 // Inicialização da aplicação
 app.whenReady().then(async () => {
@@ -847,10 +951,11 @@ app.whenReady().then(async () => {
   logger.debug('CSP global e CORS bypass configurados');
 
   // ─── Permission Request Handler ───────────────────────────
-  // Permite apenas permissões estritamente necessárias para captura e clipboard.
-  // Nega geolocalização, notificações e todas as demais.
+  // Permite permissões necessárias para captura, clipboard e geolocalização forense.
+  // Nega notificações e todas as demais.
   // clipboard-read e clipboard-sanitized-write são necessários para que
   // navigator.clipboard funcione no sandbox do Electron (Ctrl+C/V e botão "Copiar Relatório").
+  // geolocation é necessário para enriquecimento forense com coordenadas precisas.
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, permission, callback) => {
       const allowed = [
@@ -858,6 +963,7 @@ app.whenReady().then(async () => {
         'display-capture',
         'clipboard-read',
         'clipboard-sanitized-write',
+        'geolocation',
       ].includes(permission);
       callback(allowed);
     },
@@ -876,6 +982,7 @@ app.whenReady().then(async () => {
         'display-capture',
         'clipboard-read',
         'clipboard-sanitized-write',
+        'geolocation',
       ].includes(permission);
       return allowed;
     },
@@ -944,8 +1051,22 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  // No macOS, apps continuam ativos mesmo sem janelas abertas
-  if (process.platform === 'darwin') return;
+  // No macOS, apps continuam ativos mesmo sem janelas abertas.
+  // Exceção: se há um update baixado aguardando instalação (autoInstallOnAppQuit),
+  // o app DEVE encerrar para que o ShipIt (Squirrel.Mac) possa substituir o .app bundle.
+  if (process.platform === 'darwin') {
+    const updateManager = UpdateManager.getInstance();
+    if (updateManager.isUpdateDownloaded()) {
+      logger.warn('[AUTO-UPDATE] macOS window-all-closed: update baixado — chamando app.quit() para ShipIt', {
+        currentVersion: app.getVersion(),
+        pid: process.pid,
+      });
+      app.quit();
+    } else {
+      logger.debug('macOS window-all-closed: sem update pendente — app permanece ativo');
+    }
+    return;
+  }
 
   // Durante transições de modo (web → nativo ou vice-versa), a janela antiga
   // é destruída e uma nova é criada. Nesse intervalo, window-all-closed dispara

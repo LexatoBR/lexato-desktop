@@ -55,8 +55,6 @@ export interface BuildMainConfig {
    * Módulos externos — não incluídos no bundle:
    * - electron: fornecido pelo runtime do Electron
    * - sharp: binários nativos, resolvido em runtime
-   * - electron-updater: estrutura interna complexa com lazy loading
-   * - @lexato/shared-config: pacote workspace, resolvido em runtime
    */
   external: string[];
   /** Plataforma Node.js — externaliza builtins automaticamente */
@@ -138,7 +136,11 @@ export function createBuildConfig(
      * Módulos externos — não incluídos no bundle:
      * - electron: fornecido pelo runtime do Electron
      * - sharp: binários nativos, resolvido em runtime pelo Node.js do Electron
-     * - electron-updater: dependência complexa com lazy loading interno
+     *
+     * NOTA: electron-updater é incluído no bundle (não é external) para
+     * garantir que esteja disponível em runtime independente da resolução
+     * de node_modules pelo electron-builder. Isso evita "Cannot find module
+     * 'electron-updater'" em builds com pnpm onde o hoisting pode variar.
      *
      * NOTA: @lexato/shared-config é incluído no bundle (não é external) porque
      * o pacote é ESM-only ("type": "module") e o main process do Electron usa
@@ -148,7 +150,7 @@ export function createBuildConfig(
      * Módulos nativos do Node.js (path, fs, os, crypto, etc.) são
      * externalizados automaticamente por `platform: 'node'`.
      */
-    external: ['electron', 'sharp', 'electron-updater'],
+    external: ['electron', 'sharp'],
 
     /** Plataforma Node.js — externaliza builtins automaticamente */
     platform: 'node',

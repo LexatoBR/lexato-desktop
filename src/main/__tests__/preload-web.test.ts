@@ -118,10 +118,10 @@ describe('preload-web', () => {
     );
   });
 
-  it('deve expor APENAS as propriedades permitidas (17 no total)', async () => {
+  it('deve expor APENAS as propriedades permitidas (18 no total)', async () => {
     await loadPreload();
     const keys = Object.keys(exposedApi);
-    expect(keys).toHaveLength(17);
+    expect(keys).toHaveLength(18);
     expect(keys).toEqual(
       expect.arrayContaining([
         'isDesktopApp',
@@ -141,6 +141,7 @@ describe('preload-web', () => {
         'getDiagnosticsHistory',
         'exportReport',
         'onUpdateAvailable',
+        'getGeolocation',
       ]),
     );
   });
@@ -221,5 +222,14 @@ describe('preload-web', () => {
     const updateInfo = { version: '2.0.0', type: 'optional' };
     registeredHandler({}, updateInfo);
     expect(callback).toHaveBeenCalledWith(updateInfo);
+  });
+
+  // ─── Teste do getGeolocation (canal GET_GEOLOCATION) ──────────
+
+  it('getGeolocation deve usar ipcRenderer.invoke com canal correto', async () => {
+    await loadPreload();
+    const getGeolocation = exposedApi.getGeolocation as () => Promise<unknown>;
+    getGeolocation();
+    expect(mockInvoke).toHaveBeenCalledWith(IPC_DESKTOP_BRIDGE.GET_GEOLOCATION);
   });
 });

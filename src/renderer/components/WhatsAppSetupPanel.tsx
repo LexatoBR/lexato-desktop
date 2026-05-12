@@ -297,20 +297,11 @@ export default function WhatsAppSetupPanel({
   }
 
   // state === 'detected'
+  // Thumbnail omitido no estado detectado — só é útil durante verificação.
+  // Exibe apenas ícone de check, nome da janela e indicador verde.
   return (
     <div className="anim-slide-up opacity-0 space-y-3 p-5 rounded-2xl bg-emerald-500/[0.04] border border-emerald-500/20">
       <div className="flex items-start gap-4">
-        {/* Thumbnail da janela */}
-        {windowInfo?.thumbnail && (
-          <div className="flex-shrink-0 w-32 h-20 rounded-lg overflow-hidden border border-white/[0.08] bg-black/20">
-            <img
-              src={windowInfo.thumbnail}
-              alt="Janela do WhatsApp Desktop"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
-
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0" />

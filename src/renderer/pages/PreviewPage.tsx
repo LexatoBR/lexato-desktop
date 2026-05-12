@@ -556,10 +556,9 @@ function VideoPlayer({ src, captureId: _captureId, videoDuration, onTimeUpdate, 
         case 'j': e.preventDefault(); skip(-10); break;
         case 'l': e.preventDefault(); skip(10); break;
         case 'f':
-        case 'F': e.preventDefault(); toggleFullscreen(); break;
+        case 'F': break; // Fullscreen desabilitado
         case 'Escape':
           e.preventDefault();
-          if (isFullscreen) setIsFullscreen(false);
           break;
         case 'm':
         case 'M': e.preventDefault(); toggleMute(); break;
@@ -721,16 +720,6 @@ function VideoPlayer({ src, captureId: _captureId, videoDuration, onTimeUpdate, 
                 <span className="font-mono">{frames.length}/100</span>
               </div>
             )}
-
-            {/* Fullscreen */}
-            <button onClick={toggleFullscreen} title={isFullscreen ? 'Sair da tela cheia (F)' : 'Tela cheia (F)'}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 transition-all hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-              {isFullscreen ? (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
-              ) : (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-              )}
-            </button>
           </div>
         </div>
 
@@ -739,7 +728,6 @@ function VideoPlayer({ src, captureId: _captureId, videoDuration, onTimeUpdate, 
           <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">Space</kbd> Play/Pause</span>
           <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">J</kbd>/<kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">L</kbd> -10s/+10s</span>
           <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">C</kbd> Frame</span>
-          <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">F</kbd> Tela cheia</span>
           <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white/40 font-mono">M</kbd> Mudo</span>
         </div>
     </div>
@@ -1185,12 +1173,12 @@ interface ConfirmationModalProps {
   onClose: () => void;
   captureType: 'screenshot' | 'video';
   captureMode: string | null;
-  framePayload?: ReturnType<typeof useFrameStore.getState>['generatePayload'] extends () => infer R ? R : never;
   onConfirm: (termsHash: string) => Promise<void>;
 }
 
-function ConfirmationModal({ open, onClose, captureType, captureMode, framePayload, onConfirm }: ConfirmationModalProps) {
+function ConfirmationModal({ open, onClose, captureType, captureMode, onConfirm }: ConfirmationModalProps) {
   const { balance } = useCreditsStore();
+  const { frames } = useFrameStore();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Estado principal
@@ -1296,10 +1284,10 @@ function ConfirmationModal({ open, onClose, captureType, captureMode, framePaylo
           )}
 
           {/* Frame payload info para vídeos */}
-          {captureType === 'video' && framePayload && (
+          {captureType === 'video' && frames.length > 0 && (
             <div className="rounded-xl border border-white/10 bg-white/5 p-3">
               <p className="text-xs text-white/50">
-                {framePayload.selectedTimestamps.length} frames selecionados ({framePayload.extractionMode})
+                {frames.length} frames selecionados
               </p>
             </div>
           )}
@@ -1920,7 +1908,7 @@ export default function PreviewPage(): React.JSX.Element {
   }, []);
 
   const handleConfirmApprove = useCallback(async (_termsHash: string) => {
-    const framePayload = isVideo ? frameStore.generatePayload() : undefined;
+    const framePayload = isVideo ? await frameStore.generatePayload() : undefined;
     await approveCapture(framePayload);
     setShowConfirmModal(false);
     // Navegação para 'processing' é feita pelo useEffect no App.tsx
@@ -2219,7 +2207,6 @@ export default function PreviewPage(): React.JSX.Element {
         onClose={() => setShowConfirmModal(false)}
         captureType={captureType ?? 'screenshot'}
         captureMode={captureMode ?? null}
-        framePayload={isVideo ? frameStore.generatePayload() : undefined}
         onConfirm={handleConfirmApprove}
       />
       <DiscardModal

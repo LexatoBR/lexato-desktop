@@ -850,21 +850,17 @@ describe('CertificatePinningManager', () => {
     });
   });
 
-  // ─── Certificate Pinning para CDN (Req 7.1, 7.2) ──────
+  // ─── Certificate Pinning para AWS CloudFront (Req 7.1, 7.2) ──────
+  // Migrado de Bunny/Let's Encrypt para AWS CloudFront/ACM em 2026-05-11 (audit 32)
 
-  describe('certificate pinning para hostnames CDN', () => {
-    // Fingerprints dos intermediários Let's Encrypt E5-E8 (sem prefixo sha256/)
-    const LE_E5_FINGERPRINT = 'NYbU7PBwV4y9J67c4guWTki8FJ+uudrXL0a4V4aRcrg=';
-    const LE_E6_FINGERPRINT = '0Bbh/jEZSKymTy3kTOhsmlHKBB32EDu1KojrP3YfV9c=';
-    const LE_E7_FINGERPRINT = 'y7xVm0TVJNahMr2sZydE2jQH8SquXV9yLF9seROHHHU=';
-    const LE_E8_FINGERPRINT = 'iFvwVyJSxnQdyaUvUERIf+8qk7gRze3612JMwoO3zdU=';
-    // Fingerprints dos root CAs ISRG
-    const ISRG_ROOT_X1_FINGERPRINT = 'C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=';
-    const ISRG_ROOT_X2_FINGERPRINT = 'diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=';
+  describe('certificate pinning para hostnames servidos por AWS CloudFront', () => {
+    // Fingerprints SPKI SHA-256 (sem prefixo sha256/) do ACM (Amazon)
+    const AMAZON_RSA_2048_M01_FINGERPRINT = 'DxH4tt40L+eduF6szpY6TONlxhZhBd+pJ9wbHlQ2fuw=';
+    const AMAZON_ROOT_CA_1_FINGERPRINT = '++MBgDH5WGvL9Bcn5Be30cRcL0f5O+NyoXuWtQdX1aI=';
 
     describe('your-update-domain.example.com (Req 7.1)', () => {
-      it('deve aceitar certificado com fingerprint do intermediário E7 (atual)', () => {
-        mockHashDigest.mockReturnValue(LE_E7_FINGERPRINT);
+      it('deve aceitar certificado com fingerprint do intermediário Amazon RSA 2048 M01', () => {
+        mockHashDigest.mockReturnValue(AMAZON_RSA_2048_M01_FINGERPRINT);
 
         const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
         const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
@@ -872,44 +868,8 @@ describe('CertificatePinningManager', () => {
         expect(result).toBe(true);
       });
 
-      it('deve aceitar certificado com fingerprint do intermediário E8', () => {
-        mockHashDigest.mockReturnValue(LE_E8_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do intermediário E5', () => {
-        mockHashDigest.mockReturnValue(LE_E5_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do intermediário E6', () => {
-        mockHashDigest.mockReturnValue(LE_E6_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do backup ISRG Root X1', () => {
-        mockHashDigest.mockReturnValue(ISRG_ROOT_X1_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do backup ISRG Root X2', () => {
-        mockHashDigest.mockReturnValue(ISRG_ROOT_X2_FINGERPRINT);
+      it('deve aceitar certificado com fingerprint do backup Amazon Root CA 1', () => {
+        mockHashDigest.mockReturnValue(AMAZON_ROOT_CA_1_FINGERPRINT);
 
         const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
         const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
@@ -925,11 +885,21 @@ describe('CertificatePinningManager', () => {
 
         expect(result).toBe(false);
       });
+
+      it('deve rejeitar certificado com fingerprint antigo Bunny/Let\'s Encrypt (prevenção de downgrade)', () => {
+        // E7 era o intermediário antigo da Bunny — não deve mais ser aceito após migração AWS
+        mockHashDigest.mockReturnValue('y7xVm0TVJNahMr2sZydE2jQH8SquXV9yLF9seROHHHU=');
+
+        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
+        const result = manager.verifyCertificate(cert, 'your-update-domain.example.com');
+
+        expect(result).toBe(false);
+      });
     });
 
     describe('your-releases-domain.example.com (Req 7.2)', () => {
-      it('deve aceitar certificado com fingerprint do intermediário E7', () => {
-        mockHashDigest.mockReturnValue(LE_E7_FINGERPRINT);
+      it('deve aceitar certificado com fingerprint do intermediário Amazon RSA 2048 M01', () => {
+        mockHashDigest.mockReturnValue(AMAZON_RSA_2048_M01_FINGERPRINT);
 
         const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
         const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
@@ -937,44 +907,8 @@ describe('CertificatePinningManager', () => {
         expect(result).toBe(true);
       });
 
-      it('deve aceitar certificado com fingerprint do intermediário E8 (atual)', () => {
-        mockHashDigest.mockReturnValue(LE_E8_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do intermediário E5', () => {
-        mockHashDigest.mockReturnValue(LE_E5_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do intermediário E6', () => {
-        mockHashDigest.mockReturnValue(LE_E6_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do backup ISRG Root X1', () => {
-        mockHashDigest.mockReturnValue(ISRG_ROOT_X1_FINGERPRINT);
-
-        const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
-        const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
-
-        expect(result).toBe(true);
-      });
-
-      it('deve aceitar certificado com fingerprint do backup ISRG Root X2', () => {
-        mockHashDigest.mockReturnValue(ISRG_ROOT_X2_FINGERPRINT);
+      it('deve aceitar certificado com fingerprint do backup Amazon Root CA 1', () => {
+        mockHashDigest.mockReturnValue(AMAZON_ROOT_CA_1_FINGERPRINT);
 
         const cert = createMockCertificate('leaf-cert-data', 'issuer-cert-data');
         const result = manager.verifyCertificate(cert, 'your-releases-domain.example.com');
@@ -1003,35 +937,25 @@ describe('CertificatePinningManager', () => {
         expect(updatePin!.sha256Fingerprints).toEqual(releasesPin!.sha256Fingerprints);
       });
 
-      it('deve incluir pin primário (intermediários) e backup (root CAs) para your-update-domain.example.com', () => {
+      it('deve incluir pin primário (intermediário Amazon) e backup (root Amazon) para your-update-domain.example.com', () => {
         const pinList = manager.getActivePinList();
         const updatePin = pinList.pins.find(p => p.hostname === 'your-update-domain.example.com');
 
         expect(updatePin).toBeDefined();
-        // Deve ter pelo menos 4 intermediários + 2 roots = 6 pins
-        expect(updatePin!.sha256Fingerprints.length).toBeGreaterThanOrEqual(6);
-        // Verifica presença dos intermediários E5-E8
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${LE_E5_FINGERPRINT}`);
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${LE_E6_FINGERPRINT}`);
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${LE_E7_FINGERPRINT}`);
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${LE_E8_FINGERPRINT}`);
-        // Verifica presença dos backup roots ISRG
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${ISRG_ROOT_X1_FINGERPRINT}`);
-        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${ISRG_ROOT_X2_FINGERPRINT}`);
+        // Intermediário + root = 2 pins minimos
+        expect(updatePin!.sha256Fingerprints.length).toBeGreaterThanOrEqual(2);
+        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${AMAZON_RSA_2048_M01_FINGERPRINT}`);
+        expect(updatePin!.sha256Fingerprints).toContain(`sha256/${AMAZON_ROOT_CA_1_FINGERPRINT}`);
       });
 
-      it('deve incluir pin primário (intermediários) e backup (root CAs) para your-releases-domain.example.com', () => {
+      it('deve incluir pin primário (intermediário Amazon) e backup (root Amazon) para your-releases-domain.example.com', () => {
         const pinList = manager.getActivePinList();
         const releasesPin = pinList.pins.find(p => p.hostname === 'your-releases-domain.example.com');
 
         expect(releasesPin).toBeDefined();
-        expect(releasesPin!.sha256Fingerprints.length).toBeGreaterThanOrEqual(6);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${LE_E5_FINGERPRINT}`);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${LE_E6_FINGERPRINT}`);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${LE_E7_FINGERPRINT}`);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${LE_E8_FINGERPRINT}`);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${ISRG_ROOT_X1_FINGERPRINT}`);
-        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${ISRG_ROOT_X2_FINGERPRINT}`);
+        expect(releasesPin!.sha256Fingerprints.length).toBeGreaterThanOrEqual(2);
+        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${AMAZON_RSA_2048_M01_FINGERPRINT}`);
+        expect(releasesPin!.sha256Fingerprints).toContain(`sha256/${AMAZON_ROOT_CA_1_FINGERPRINT}`);
       });
 
       it('não deve conter pins placeholder para your-update-domain.example.com', () => {

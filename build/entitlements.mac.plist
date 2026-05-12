@@ -23,5 +23,9 @@
   <!-- Necessário para acesso à rede (APIs, S3, blockchain, Supabase) -->
   <key>com.apple.security.network.client</key>
   <true/>
+
+  <!-- Necessário para geolocalização nativa via CoreLocation (enriquecimento forense) -->
+  <key>com.apple.security.personal-information.location</key>
+  <true/>
 </dict>
 </plist>

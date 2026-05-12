@@ -388,12 +388,14 @@ describe('createBuildConfig — Testes Unitários', () => {
    *
    * **Valida: Requisitos 1.5, 1.6, 1.7, 9.1, 12.3**
    */
-  it('deve incluir electron, sharp e electron-updater nos externals', () => {
+  it('deve incluir electron e sharp nos externals e bundlar electron-updater', () => {
     const config = createBuildConfig({});
 
     expect(config.external).toContain('electron');
     expect(config.external).toContain('sharp');
-    expect(config.external).toContain('electron-updater');
+    // electron-updater é bundlado (não external) para garantir disponibilidade
+    // no app.asar independente da resolução de node_modules pelo electron-builder
+    expect(config.external).not.toContain('electron-updater');
     expect(config.external).not.toContain('@lexato/shared-config');
   });
 

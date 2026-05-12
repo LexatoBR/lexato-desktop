@@ -48,7 +48,7 @@ export interface FrameState {
   /** Verifica se um timestamp está muito próximo de outro frame existente */
   isTimestampTooClose: (timestamp: number) => boolean;
   /** Gera o payload para envio ao backend na aprovação */
-  generatePayload: () => FrameSelectionPayload;
+  generatePayload: () => Promise<FrameSelectionPayload>;
   /** Reseta o store */
   reset: () => void;
 }
@@ -58,16 +58,19 @@ function generateId(): string {
   return `frame-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-/** Calcula hash simples dos timestamps (para verificação de integridade) */
-function hashTimestamps(timestamps: number[]): string {
-  const str = timestamps.join(',');
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(16).padStart(8, '0');
+/**
+ * Calcula hash SHA-256 dos timestamps via Web Crypto API.
+ * Usa JSON.stringify para serialização — consistente com o HashWorker
+ * do main process que recalcula via hashWorker.hashString(JSON.stringify(...)).
+ *
+ * @param timestamps - Array de timestamps em segundos
+ * @returns Hash SHA-256 em hexadecimal
+ */
+async function hashTimestamps(timestamps: number[]): Promise<string> {
+  const data = new TextEncoder().encode(JSON.stringify(timestamps));
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 const initialState = {
@@ -158,7 +161,7 @@ export const useFrameStore = create<FrameState>((set, get) => ({
     );
   },
 
-  generatePayload: (): FrameSelectionPayload => {
+  generatePayload: async (): Promise<FrameSelectionPayload> => {
     const { mode, frames } = get();
     const timestamps = frames.map((f) => f.timestamp);
 
@@ -172,7 +175,7 @@ export const useFrameStore = create<FrameState>((set, get) => ({
         isAutomatic: f.isAutomatic,
         reason: f.reason,
       })),
-      timestampsHash: hashTimestamps(timestamps),
+      timestampsHash: await hashTimestamps(timestamps),
     };
   },
 

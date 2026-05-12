@@ -545,15 +545,16 @@ export default function PreCapturePage(): React.JSX.Element {
                       <span className="text-xs font-medium text-emerald-400/40 uppercase tracking-wider">Preview</span>
                     </div>
                     <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
-                      <div className="flex items-center gap-2 px-3 py-2 border-b border-white/[0.06] bg-white/[0.02]">
+                      {/* Barra de título estilo app nativo (sem barra de endereço) */}
+                      <div className="flex items-center gap-2.5 px-3 py-2 border-b border-white/[0.06] bg-white/[0.02]">
                         <div className="flex gap-1.5" aria-hidden="true">
-                          <div className="w-2 h-2 rounded-full bg-emerald-400/15" />
-                          <div className="w-2 h-2 rounded-full bg-emerald-400/10" />
-                          <div className="w-2 h-2 rounded-full bg-emerald-400/10" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F57]" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-[#FEBC2E]" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-[#28C840]" />
                         </div>
-                        <div className="flex-1 flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.06]">
-                          <MessageCircleIcon className="h-3 w-3 text-emerald-400/30" />
-                          <span className="text-[10px] text-white/50 truncate font-mono">WhatsApp Desktop</span>
+                        <div className="flex-1 flex items-center justify-center gap-1.5">
+                          <MessageCircleIcon className="h-3 w-3 text-emerald-400/40" />
+                          <span className="text-[10px] text-white/50 font-medium">WhatsApp Desktop</span>
                         </div>
                       </div>
                       {whatsappReady && whatsappThumbnail ? (
@@ -577,9 +578,14 @@ export default function PreCapturePage(): React.JSX.Element {
                       )}
                     </div>
                     {whatsappReady && (
-                      <div className="mt-3 flex items-center gap-2 anim-fade-in">
-                        <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                        <p className="text-xs text-white/50">WhatsApp Desktop conectado</p>
+                      <div className="mt-3 space-y-1 anim-fade-in">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                          <p className="text-xs text-white/50">WhatsApp Desktop conectado</p>
+                        </div>
+                        <p className="text-[10px] text-white/30 pl-4">
+                          A captura será feita da janela ativa do WhatsApp
+                        </p>
                       </div>
                     )}
                   </div>

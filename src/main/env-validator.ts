@@ -96,12 +96,16 @@ export function validateEnvironment(): EnvValidationResult {
     }
   }
 
-  // Verificar opcionais apenas para emitir warnings informativos
-  // Variáveis opcionais são lidas de process.env em runtime (não injetadas)
-  for (const varName of EnvSchema.optional) {
-    const value = process.env[varName];
-    if (!value || value.trim() === '') {
-      logger.warn(`Variável opcional ausente: ${varName}`);
+  // Verificar opcionais apenas para emitir informacoes quando relevantes
+  // Variáveis opcionais são lidas de process.env em runtime (não injetadas).
+  // Em produção (app empacotado), process.env nao recebe essas variaveis,
+  // entao ausencia e o estado normal — nao vale emitir warning.
+  if (!app.isPackaged) {
+    for (const varName of EnvSchema.optional) {
+      const value = process.env[varName];
+      if (!value || value.trim() === '') {
+        logger.debug(`Variável opcional ausente (dev): ${varName}`);
+      }
     }
   }
 

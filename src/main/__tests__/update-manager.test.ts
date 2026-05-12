@@ -95,7 +95,9 @@ function createMockBrowserWindow(): BrowserWindow {
   return {
     webContents: {
       send: vi.fn(),
+      isDestroyed: vi.fn().mockReturnValue(false),
     },
+    isDestroyed: vi.fn().mockReturnValue(false),
   } as unknown as BrowserWindow;
 }
 

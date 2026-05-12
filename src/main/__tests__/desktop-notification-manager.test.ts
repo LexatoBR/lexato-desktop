@@ -678,7 +678,7 @@ describe('DesktopNotificationManager', () => {
   // ─── Reconexão ──────────────────────────────────────────────
 
   describe('reconexão com exponential backoff', () => {
-    it('deve agendar reconexão quando token não está disponível', async () => {
+    it('deve pausar listener quando token não está disponível (sem loop infinito)', async () => {
       mockGetToken.mockResolvedValueOnce(null);
 
       await manager.start('user-123');
@@ -686,23 +686,29 @@ describe('DesktopNotificationManager', () => {
       // Canal não deve ter sido criado
       expect(mockChannel).not.toHaveBeenCalled();
 
-      // Após o delay de reconexão, deve tentar novamente
+      // Mesmo apos tempo suficiente para reconexao, nao deve retomar automaticamente
+      // A retomada correta e via nova chamada explicita a start() apos login.
       mockGetToken.mockResolvedValueOnce(createMockToken());
-      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.advanceTimersByTimeAsync(30_000);
 
+      expect(mockChannel).not.toHaveBeenCalled();
+
+      // Simulando novo login: chamada explicita a start() deve conectar
+      await manager.start('user-123');
       expect(mockChannel).toHaveBeenCalled();
     });
 
     it('deve não reconectar após stop() explícito', async () => {
-      mockGetToken.mockResolvedValueOnce(null);
+      mockGetToken.mockResolvedValueOnce(createMockToken());
 
       await manager.start('user-123');
       await manager.stop();
 
+      mockChannel.mockClear();
       mockGetToken.mockResolvedValueOnce(createMockToken());
       await vi.advanceTimersByTimeAsync(10_000);
 
-      // Não deve ter tentado reconectar
+      // Não deve ter tentado reconectar automaticamente
       expect(mockChannel).not.toHaveBeenCalled();
     });
   });

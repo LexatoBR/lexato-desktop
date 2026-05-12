@@ -256,11 +256,12 @@ describe('validateEnvironment — Testes Unitários', () => {
 
   /**
    * Cenário: variáveis opcionais ausentes não afetam o resultado de validação.
-   * Apenas warnings são emitidos.
+   * Em producao, ausencia de opcionais nao emite warning (e estado esperado).
+   * Em dev, emite apenas debug (visivel somente em nivel de log explicito).
    *
    * **Valida: Requisitos 5.3, 12.4**
    */
-  it('deve emitir warning para variáveis opcionais ausentes sem afetar valid', () => {
+  it('deve tratar variáveis opcionais ausentes como estado normal sem warning', () => {
     process.env.SUPABASE_URL = 'https://your-supabase-domain.example.com';
     process.env.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
     process.env.LEXATO_API_URL = 'https://your-api-gateway.example.com';
@@ -273,10 +274,12 @@ describe('validateEnvironment — Testes Unitários', () => {
     expect(result.valid).toBe(true);
     expect(result.missing).toEqual([]);
 
-    // Deve ter emitido warnings para as variáveis opcionais
+    // Nao deve emitir warnings sobre variaveis opcionais — ausencia e o
+    // estado esperado em producao (process.env nao recebe as opcionais
+    // quando o app e empacotado).
     const warnCalls = warnSpy.mock.calls.map((call) => call.join(' '));
     for (const optVar of OPTIONAL_VARS) {
-      expect(warnCalls.some((msg) => msg.includes(optVar))).toBe(true);
+      expect(warnCalls.some((msg) => msg.includes(optVar))).toBe(false);
     }
 
     warnSpy.mockRestore();

@@ -418,7 +418,8 @@ export class WindowModeManager {
       // Preserva posição e tamanho da janela atual
       const bounds = this.mainWindow?.getBounds();
 
-      // Recria janela com preload web
+      // Recria janela com preload web. O recreateWindow ja carrega o loading
+      // intermediario automaticamente para disparar o ready-to-show.
       await this.recreateWindow(preloadPath, { sandbox: true, devTools: !app.isPackaged }, bounds);
 
       if (!this.mainWindow) {
@@ -428,10 +429,7 @@ export class WindowModeManager {
       // Configura CSP para conteúdo remoto
       this.setupRemoteCSP();
 
-      // Carrega loading intermediário enquanto o web app carrega
-      await this.showLoading();
-
-      // Tenta carregar o web app
+      // Tenta carregar o web app (loading ja esta exibido pelo recreateWindow)
       try {
         await this.mainWindow.loadURL(url);
         this.currentMode = 'web';
@@ -466,17 +464,15 @@ export class WindowModeManager {
       // Preserva posição e tamanho da janela atual
       const bounds = this.mainWindow?.getBounds();
 
-      // Recria janela com preload nativo (sandbox: false para APIs Electron completas)
+      // Recria janela com preload nativo (sandbox: false para APIs Electron completas).
+      // O recreateWindow ja carrega o loading intermediario para disparar o ready-to-show.
       await this.recreateWindow(preloadPath, { sandbox: false, devTools: false }, bounds);
 
       if (!this.mainWindow) {
         throw new Error('Falha ao criar janela principal');
       }
 
-      // Carrega loading intermediário
-      await this.showLoading();
-
-      // Carrega o renderer local com a rota como hash
+      // Carrega o renderer local com a rota como hash (loading ja exibido por recreateWindow)
       await this.mainWindow.loadFile(rendererPath, { hash: route });
       this.currentMode = 'native';
     } finally {
@@ -557,6 +553,13 @@ export class WindowModeManager {
       },
     });
 
+    // Pre-carrega o loading dentro da janela ANTES de aguardar ready-to-show.
+    // Sem isso, ready-to-show nao dispara (BrowserWindow sem conteudo carregado
+    // fica em starving no macOS com titleBarStyle: 'hidden') e sempre caiamos
+    // no fallback de 8s. Com loadURL antecipado, ready-to-show dispara em
+    // ~200-500ms apos o primeiro paint do HTML inline.
+    const loadingDataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(LOADING_HTML)}`;
+
     // Aguarda a nova janela estar pronta para renderizar antes de destruir a antiga.
     // Isso garante transição suave sem "piscar" e evita o bug no Windows onde
     // a janela antiga era destruída mas a nova nunca aparecia.
@@ -585,15 +588,26 @@ export class WindowModeManager {
         }
       });
 
-      // Timeout de segurança: se ready-to-show não disparar em 8s,
-      // mostra a nova janela e destrói a antiga de qualquer forma.
-      // Usa flag `resolved` para evitar race condition e execução dupla.
+      // Dispara o carregamento do loading. Uma vez que o HTML inline renderiza,
+      // o evento `ready-to-show` dispara automaticamente.
+      newWindow.loadURL(loadingDataUrl).catch((err) => {
+        // Falha no loadURL e rara; ainda assim preferimos mostrar a janela
+        // em vez de travar no timeout.
+        logger.warn('recreateWindow: loadURL(loading) falhou, forcando cleanup', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+        if (!resolved) cleanup();
+      });
+
+      // Timeout de seguranca reduzido de 8s para 3s. Com loadURL antecipado,
+      // ready-to-show tipicamente dispara em < 500ms. 3s cobre casos extremos
+      // (load lento de recursos embutidos) sem ofuscar regressoes reais.
       setTimeout(() => {
         if (!resolved) {
           logger.warn('recreateWindow: timeout de segurança — forçando exibição da nova janela');
           cleanup();
         }
-      }, 8000);
+      }, 3000);
     });
 
     // Atualiza referência para a nova janela

@@ -137,6 +137,15 @@ windowModeManager.onWindowCreated((window) => {
   mainWindow = window;
   logger.debug('Referência da janela principal atualizada via WindowModeManager');
 
+  // Atualiza referência no UpdateManager para evitar 'Object has been destroyed'
+  // quando emitUpdateAvailable tenta enviar IPC para janela destruída (audit 32)
+  try {
+    const um = UpdateManager.getInstance();
+    um.setMainWindow(window);
+  } catch {
+    // UpdateManager pode não estar inicializado ainda no primeiro switchToWeb
+  }
+
   window.on('closed', () => {
     mainWindow = null;
   });

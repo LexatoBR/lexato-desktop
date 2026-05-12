@@ -151,6 +151,19 @@ export class UpdateManager {
   /** Janela principal para notificações */
   private mainWindow: BrowserWindow | null = null;
 
+  /**
+   * Atualiza a referência da janela principal.
+   * Chamado pelo callback `onWindowCreated` do WindowModeManager quando
+   * a janela é recriada durante transições web ↔ nativo.
+   *
+   * Resolve o bug 'Object has been destroyed' em `emitUpdateAvailable`
+   * que ocorria quando a janela antiga era destruída mas a referência
+   * cached no UpdateManager ainda apontava para ela.
+   */
+  setMainWindow(window: BrowserWindow): void {
+    this.mainWindow = window;
+  }
+
   /** Versão mínima obrigatória (configurável via servidor) */
   private minimumRequiredVersion: string = '1.0.0';
 
@@ -672,17 +685,59 @@ export class UpdateManager {
   }
 
   /**
-   * Emite evento de atualização disponível para o renderer
+   * Emite evento de atualização disponível para o renderer.
+   *
+   * Guard triplo para evitar 'Object has been destroyed' após transições
+   * de janela (recreateWindow destroi a antiga):
+   * 1. mainWindow nao nulo
+   * 2. mainWindow nao destruida
+   * 3. webContents nao destruido
+   *
+   * Fallback: tenta pegar qualquer janela ativa (BrowserWindow.getAllWindows())
+   * quando a referencia cached estiver stale.
    *
    * @param updateInfo - Informações da atualização
    */
   private emitUpdateAvailable(updateInfo: UpdateInfo): void {
-    if (this.mainWindow) {
-      this.mainWindow.webContents.send(
+    const target = this.getHealthyWindow();
+    if (!target) {
+      logger.warn('[AUTO-UPDATE] emitUpdateAvailable: nenhuma janela ativa para notificar', {
+        targetVersion: updateInfo.version,
+      });
+      return;
+    }
+    try {
+      target.webContents.send(
         IPC_MAIN_TO_RENDERER.UPDATE_AVAILABLE,
         updateInfo
       );
+    } catch (err) {
+      // Ainda pode lançar se webContents destruir entre a verificacao e o send
+      logger.warn('[AUTO-UPDATE] emitUpdateAvailable: falha ao enviar IPC', {
+        error: err instanceof Error ? err.message : String(err),
+        targetVersion: updateInfo.version,
+      });
     }
+  }
+
+  /**
+   * Retorna uma janela saudavel (nao destruida, com webContents vivo).
+   * Preferencia: mainWindow cached; fallback: primeira janela ativa do app.
+   */
+  private getHealthyWindow(): BrowserWindow | null {
+    const isHealthy = (w: BrowserWindow | null): w is BrowserWindow =>
+      w !== null && !w.isDestroyed() && !w.webContents.isDestroyed();
+
+    if (isHealthy(this.mainWindow)) return this.mainWindow;
+
+    // Referencia cached esta stale (janela foi destruida por recreateWindow).
+    // Atualiza a referencia e retorna uma janela saudavel se houver.
+    const windows = BrowserWindow.getAllWindows().filter(isHealthy);
+    if (windows.length > 0) {
+      this.mainWindow = windows[0];
+      return windows[0];
+    }
+    return null;
   }
 
   /**

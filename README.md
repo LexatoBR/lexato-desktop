@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-AGPL--3.0--only-blue" alt="Licença" /></a>
-  <img src="https://img.shields.io/badge/versão-1.0.43-green" alt="Versão" />
+  <img src="https://img.shields.io/badge/versão-1.0.49-green" alt="Versão" />
   <img src="https://img.shields.io/badge/plataforma-macOS-lightgrey" alt="macOS" />
   <img src="https://img.shields.io/badge/plataforma-Windows-lightgrey" alt="Windows" />
   <img src="https://img.shields.io/badge/plataforma-Linux-lightgrey" alt="Linux" />

@@ -1,6 +1,6 @@
 {
   "name": "lexato-desktop",
-  "version": "1.0.43",
+  "version": "1.0.44",
   "description": "Lexato Desktop - Captura de evidências digitais com validade jurídica",
   "main": "dist/main/main.js",
   "author": {

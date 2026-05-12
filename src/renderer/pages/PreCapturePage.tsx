@@ -37,7 +37,8 @@ import GuidelinesModal from '../components/GuidelinesModal';
 import UrlInput from '../components/UrlInput';
 import CaptureTypeCards from '../components/CaptureTypeCards';
 import UrlPreviewCard from '../components/UrlPreviewCard';
-import PermissionsChecklist from '../components/PermissionsChecklist';
+import PermissionsStatusBadge from '../components/PermissionsStatusBadge';
+import PermissionsSheet from '../components/PermissionsSheet';
 import CaptureModeCards from '../components/CaptureModeCards';
 import WhatsAppSetupPanel from '../components/WhatsAppSetupPanel';
 import WhatsAppDetectionModal from '../components/WhatsAppDetectionModal';
@@ -71,6 +72,7 @@ export default function PreCapturePage(): React.JSX.Element {
   const [guidelinesConfirmedAt, setGuidelinesConfirmedAt] = useState<Date | null>(null);
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [showPermissionsSheet, setShowPermissionsSheet] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [pasteFlash, setPasteFlash] = useState(false);
   const [shakeFields, setShakeFields] = useState(false);
@@ -423,7 +425,7 @@ export default function PreCapturePage(): React.JSX.Element {
 
                 {urlIsValid && (
                   <div className="anim-slide-up stagger-2 opacity-0">
-                    <PermissionsChecklist captureType={captureType ?? undefined} />
+                    <PermissionsStatusBadge onOpenSheet={() => setShowPermissionsSheet(true)} />
                   </div>
                 )}
               </>
@@ -437,7 +439,7 @@ export default function PreCapturePage(): React.JSX.Element {
                 </div>
 
                 <div className="anim-slide-up stagger-2 opacity-0">
-                  <PermissionsChecklist captureType="whatsapp_desktop" />
+                  <PermissionsStatusBadge onOpenSheet={() => setShowPermissionsSheet(true)} />
                 </div>
               </>
             )}
@@ -635,6 +637,11 @@ export default function PreCapturePage(): React.JSX.Element {
         open={showWhatsAppDetectionModal}
         onSwitchMode={handleWhatsAppDetectionSwitch}
         onClose={() => setShowWhatsAppDetectionModal(false)}
+      />
+
+      <PermissionsSheet
+        open={showPermissionsSheet}
+        onClose={() => setShowPermissionsSheet(false)}
       />
 
       <style>{`

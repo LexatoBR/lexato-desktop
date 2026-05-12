@@ -1927,6 +1927,16 @@ export default function PreviewPage(): React.JSX.Element {
     }
   }, [status]);
 
+  // Auto-redirect para dashboard 2s após descarte bem-sucedido
+  useEffect(() => {
+    if (status === 'rejected') {
+      const timer = setTimeout(() => {
+        window.lexatoAPI.window.switchToWeb();
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [status]);
+
   const isUploading = status === 'uploading';
   const uploadPercent = uploadProgress?.percentage ?? 0;
 

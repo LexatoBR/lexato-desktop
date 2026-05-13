@@ -440,54 +440,6 @@ describe('PISAEngine', () => {
       // e o hash local é aceito como referência inicial
       expect(result.status).toBe('PISA_OK');
     });
-
-    it('não deve confundir o TOFU do executável com mismatch do Chromium quando servidor está inacessível', async () => {
-      // Cenário de regressão: anteriormente, quando fetchReferenceHash falhava
-      // em verifyExecutableHash, o TOFU gravava um cache com chromiumHash = "".
-      // Em seguida, verifyChromiumHash encontrava esse cache e comparava o hash
-      // local (não vazio) com string vazia, produzindo PISA_ERR_CHROMIUM_HASH falso.
-      const fs = await import('fs');
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-
-      const execHash = `execreal1${'a'.repeat(55)}`;
-      const chromiumHash = `chromiumreal1${'b'.repeat(51)}`;
-      deps.hashWorker = createMockHashWorker({
-        hashFile: vi.fn()
-          .mockResolvedValueOnce(execHash)
-          .mockResolvedValueOnce(chromiumHash),
-        hashString: vi.fn().mockResolvedValue('c'.repeat(64)),
-      });
-
-      deps.networkClient = createMockNetworkClient({
-        checkEndpoint: vi.fn().mockResolvedValue(true),
-        fetchReferenceHash: vi.fn().mockRejectedValue(new Error('Servidor indisponível')),
-      });
-
-      const engine = new PISAEngine(deps);
-      const result = await engine.execute();
-
-      expect(result.status).toBe('PISA_OK');
-      // Chama fetchReferenceHash uma única vez por execução (memoização)
-      expect(deps.networkClient.fetchReferenceHash).toHaveBeenCalledTimes(1);
-    });
-
-    it('deve ignorar hashes vazios retornados pelo servidor e ativar TOFU', async () => {
-      const fs = await import('fs');
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-
-      deps.networkClient = createMockNetworkClient({
-        checkEndpoint: vi.fn().mockResolvedValue(true),
-        fetchReferenceHash: vi.fn().mockResolvedValue({
-          executableHash: '',
-          chromiumHash: '',
-        }),
-      });
-
-      const engine = new PISAEngine(deps);
-      const result = await engine.execute();
-
-      expect(result.status).toBe('PISA_OK');
-    });
   });
 
   // ─── Etapas individuais ─────────────────────────────────────

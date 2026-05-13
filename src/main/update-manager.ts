@@ -68,8 +68,7 @@ export function resolveUpdateUrl(): string {
 
 /**
  * URL base para auto-update do desktop (electron-updater).
- * Aponta para AWS CloudFront (origem S3 lexato-prod-releases) onde os manifestos
- * latest-*.yml são publicados. Migrado de CDN em 2026-05-11 (audit 32).
+ * Aponta para a CDN onde os manifestos latest-*.yml são publicados.
  * Resolvida via `resolveUpdateUrl()` com trailing slash garantido.
  */
 const UPDATE_URL = resolveUpdateUrl();
@@ -196,7 +195,7 @@ export class UpdateManager {
     // Não permite downgrade (segurança)
     this.updater.allowDowngrade = false;
 
-    // Endpoint AWS CloudFront onde os manifestos latest-*.yml são publicados
+    // Endpoint da CDN onde os manifestos latest-*.yml são publicados
     this.updater.setFeedURL({
       provider: 'generic',
       url: UPDATE_URL,

@@ -208,11 +208,11 @@ export class ProcessScanner {
       return this.blacklist;
     }
 
-    // Merge via spread — união de padrões locais e remotos
+    // Merge via spread — união de padrões locais e remotos (com fallback para arrays vazios)
     return {
-      windows: [...this.blacklist.windows, ...remote.windows],
-      macos: [...this.blacklist.macos, ...remote.macos],
-      linux: [...this.blacklist.linux, ...remote.linux],
+      windows: [...this.blacklist.windows, ...(remote.windows ?? [])],
+      macos: [...this.blacklist.macos, ...(remote.macos ?? [])],
+      linux: [...this.blacklist.linux, ...(remote.linux ?? [])],
     };
   }
 

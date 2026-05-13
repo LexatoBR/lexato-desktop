@@ -6,17 +6,10 @@ Documentação da arquitetura de auto-update do Lexato Desktop, lições aprendi
 
 ```
 ┌─────────────────┐     HTTPS      ┌──────────────────┐
-│  Lexato Desktop │ ──────────────> │  AWS CloudFront  │
+│  Lexato Desktop │ ──────────────> │  CDN       │
 │  (electron-     │  latest-mac.yml │  update.lexato.  │
 │   updater)      │ <────────────── │  com.br/desktop/ │
-└────────┬────────┘                 └────────┬─────────┘
-         │                                   │
-         │                                   ▼
-         │                          ┌──────────────────┐
-         │                          │  S3 bucket       │
-         │                          │  lexato-prod-    │
-         │                          │  releases        │
-         │                          └──────────────────┘
+└────────┬────────┘                 └──────────────────┘
          │
          │ quitAndInstall()
          ▼
@@ -34,7 +27,7 @@ Documentação da arquitetura de auto-update do Lexato Desktop, lições aprendi
 | `update-manager.ts` | Orquestra verificação, download e aplicação de updates |
 | `electron-updater` | Biblioteca que gerencia o protocolo de update (provider generic) |
 | ShipIt (Squirrel.Mac) | Processo nativo macOS que substitui o .app bundle |
-| AWS CloudFront | CDN que serve manifestos e binários (origem S3 `lexato-prod-releases`) |
+| CDN | Hospeda manifestos (`latest-mac.yml`) e artefatos (`.zip`, `.dmg`) |
 | `desktop-release.yml` | Pipeline CI/CD que builda, assina e publica releases |
 
 ### Fluxo no macOS

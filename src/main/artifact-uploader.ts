@@ -247,7 +247,7 @@ export class ArtifactUploader {
         const token = await this.config.getAuthToken();
 
         // POST /upload/presign com Authorization Bearer (Sub-task 2.1.1)
-        const presignUrl = `${this.config.apiBaseUrl.replace(/\/+$/, '')}/upload/presign`;
+        const presignUrl = `${this.config.apiBaseUrl.replace(/\/+$/, '')}/v1/upload/presign`;
         const presignResponse = await fetchWithTimeout(
           presignUrl,
           {

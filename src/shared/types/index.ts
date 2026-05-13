@@ -842,6 +842,12 @@ export interface CapturePackage {
    * Quando presente, o backend e o ECS utilizam os timestamps selecionados para extração de frames.
    */
   frameSelection?: FrameSelectionPayload;
+  /**
+   * Contexto forense enriquecido coletado no início da sessão (ISO 27037 §7.1).
+   * Inclui dados de rede, geolocalização, dispositivo, NTP e integridade.
+   * Opcional para retrocompatibilidade com capturas anteriores à implementação.
+   */
+  enrichedContext?: EnrichedSessionContext;
 }
 
 // ─── Scanner de Processos ───────────────────────────────────────

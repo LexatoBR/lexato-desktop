@@ -63,21 +63,29 @@ const EMBEDDED_PIN_LIST: PinList = {
     {
       hostname: 'your-update-domain.example.com',
       sha256Fingerprints: [
-        // Pin primário — intermediário Amazon RSA 2048 M01 (servido por CloudFront/ACM)
-        // Migrado de Bunny/Let's Encrypt para AWS CloudFront em 2026-05-11
-        'sha256/YOUR_SPKI_HASH_HERE',
-        // Backup pin — root Amazon Root CA 1 (resiliência a rotação de intermediários)
-        'sha256/YOUR_SPKI_HASH_HERE',
+        // Pins primários — intermediários Let's Encrypt E5-E8 (ECDSA)
+        // CDN pode renovar certificados usando qualquer intermediário E5-E8
+        'sha256/YOUR_SPKI_HASH_HERE', // E5
+        'sha256/YOUR_SPKI_HASH_HERE', // E6
+        'sha256/YOUR_SPKI_HASH_HERE', // E7 (atual)
+        'sha256/YOUR_SPKI_HASH_HERE', // E8
+        // Backup pins — root CAs ISRG (resiliência a rotação de intermediários)
+        'sha256/YOUR_SPKI_HASH_HERE', // ISRG Root X1
+        'sha256/YOUR_SPKI_HASH_HERE', // ISRG Root X2
       ],
     },
     {
       hostname: 'your-releases-domain.example.com',
       sha256Fingerprints: [
-        // Pin primário — intermediário Amazon RSA 2048 M01 (servido por CloudFront/ACM)
-        // Migrado de Bunny/Let's Encrypt para AWS CloudFront em 2026-05-11
-        'sha256/YOUR_SPKI_HASH_HERE',
-        // Backup pin — root Amazon Root CA 1 (resiliência a rotação de intermediários)
-        'sha256/YOUR_SPKI_HASH_HERE',
+        // Pins primários — intermediários Let's Encrypt E5-E8 (ECDSA)
+        // CDN pode renovar certificados usando qualquer intermediário E5-E8
+        'sha256/YOUR_SPKI_HASH_HERE', // E5
+        'sha256/YOUR_SPKI_HASH_HERE', // E6
+        'sha256/YOUR_SPKI_HASH_HERE', // E7
+        'sha256/YOUR_SPKI_HASH_HERE', // E8 (atual)
+        // Backup pins — root CAs ISRG (resiliência a rotação de intermediários)
+        'sha256/YOUR_SPKI_HASH_HERE', // ISRG Root X1
+        'sha256/YOUR_SPKI_HASH_HERE', // ISRG Root X2
       ],
     },
     {

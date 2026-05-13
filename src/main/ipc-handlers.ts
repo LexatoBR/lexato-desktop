@@ -104,6 +104,8 @@ export interface CaptureSessionState {
   createdAt: string;
   /** Coletor de certificados TLS da sessão (instanciado após PISA) */
   tlsCertificateCollector?: TLSCertificateCollector;
+  /** Contexto forense enriquecido coletado no início da sessão (ISO 27037 §7.1) */
+  enrichedContext?: import('../shared/types').EnrichedSessionContext;
 }
 
 /**
@@ -194,6 +196,9 @@ let activePisaInitHash = '';
 
 /** Resultado PISA completo da sessão ativa (usado pelo enriquecimento forense) */
 let activePisaResult: PISAResult | null = null;
+
+/** Contexto forense enriquecido da sessão ativa (propagado para CaptureSessionState e CapturePackage) */
+let activeEnrichedContext: import('../shared/types').EnrichedSessionContext | null = null;
 
 /** Referência ao UploadManager ativo para suporte a pause/resume */
 let activeUploadManager: UploadManager | null = null;
@@ -927,6 +932,7 @@ export function registerIpcHandlers(): void {
         fullpageResult: result,
         createdAt: ntpClient.getAdjustedTimestamp(),
         tlsCertificateCollector: screenshotTlsCollector,
+        enrichedContext,
       });
       logger.debug(`CAPTURE_SCREENSHOT: sessão armazenada — captureId=${result.captureId}`);
 
@@ -1043,6 +1049,8 @@ export function registerIpcHandlers(): void {
         enrichedContext.userAgent = captureViewUserAgent;
         enrichedContext.userAgentOriginal = captureViewUserAgentOriginal;
       }
+      // Armazena na variável de módulo para propagação ao CaptureSessionState no STOP_RECORDING
+      activeEnrichedContext = enrichedContext ?? null;
       activeForensicLogger.logSessionStart(enrichedContext);
 
       // Coleta domain_info e dns_resolution em paralelo (não-bloqueante)
@@ -1225,9 +1233,11 @@ export function registerIpcHandlers(): void {
           videoResult: result,
           createdAt: ntpClient.getAdjustedTimestamp(),
           tlsCertificateCollector: activeTlsCertificateCollector ?? undefined,
+          enrichedContext: activeEnrichedContext ?? undefined,
         });
         logger.debug(`CAPTURE_STOP_RECORDING: sessão armazenada — captureId=${result.captureId}`);
         activeTlsCertificateCollector = null;
+        activeEnrichedContext = null;
       }
 
 
@@ -1605,6 +1615,7 @@ export function registerIpcHandlers(): void {
           tlsCertificatesFile,
           tlsCertificatesHash,
           ...(session.captureType === 'video' && framePayload ? { frameSelection: framePayload } : {}),
+          ...(session.enrichedContext ? { enrichedContext: session.enrichedContext } : {}),
         };
 
         logger.debug(`CAPTURE_APPROVE: pacote montado em ${Date.now() - t0}ms — tipo=${session.captureType}, artefatos=${session.mhtmlPaths.length + 1}, merkleRoot=${merkleTree.root.substring(0, 16)}...`);
@@ -2657,6 +2668,7 @@ export function registerIpcHandlers(): void {
                         },
                         videoResult: result,
                         createdAt: ntpClient.getAdjustedTimestamp(),
+                        enrichedContext: activeEnrichedContext ?? undefined,
                       });
                       logger.debug(`Sessão externa registrada: captureId=${result.captureId}`);
                     }

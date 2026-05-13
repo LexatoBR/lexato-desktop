@@ -167,20 +167,6 @@ export class PISAEngine {
   /** Cache local do hash de referência para tolerância a falhas de rede */
   private hashCache: HashCache | null = null;
 
-  /**
-   * Memoização do resultado de {@link INetworkClient.fetchReferenceHash} dentro de
-   * uma única execução do PISA. Evita duas chamadas consecutivas ao servidor
-   * (uma em `verifyExecutableHash`, outra em `verifyChromiumHash`) e garante
-   * coerência entre as duas etapas — se a chamada falha na Etapa 2, a Etapa 3
-   * não reexecuta a tentativa e cai direto no fallback de cache/TOFU.
-   *
-   * Reset automático pelo {@link clearExecutionState} no início de cada execute().
-   */
-  private referenceFetchResult:
-    | { status: 'fulfilled'; value: { executableHash: string; chromiumHash: string } }
-    | { status: 'rejected'; error: Error }
-    | null = null;
-
   /** Caminho do arquivo de log de diagnóstico PISA */
   private readonly pisaLogPath: string;
 
@@ -248,9 +234,6 @@ export class PISAEngine {
     // Garante que hashes de referência estejam sempre atualizados, especialmente
     // após auto-update onde o cache pode conter hashes da versão anterior.
     this.clearLocalCache();
-
-    // Reseta memoização de fetchReferenceHash para esta execução.
-    this.referenceFetchResult = null;
 
     this.debugLog('========== PISA EXECUTE INICIADO ==========', {
       captureType: context?.captureType,
@@ -505,17 +488,19 @@ export class PISAEngine {
       const localHash = await this.hashWorker.hashFile(execPath);
 
       let referenceHash: string;
-      const refs = await this.fetchReferenceHashOnce();
-      if (refs) {
+      try {
+        const refs = await this.networkClient.fetchReferenceHash();
         referenceHash = refs.executableHash;
-      } else {
+        this.updateHashCache(refs.executableHash, refs.chromiumHash);
+      } catch (fetchErr) {
+        this.debugLog('verifyExecutableHash: servidor inacessível', {
+          error: (fetchErr as Error).message,
+        });
+
         const cached = this.getHashCache();
-        const cachedExec = cached?.executableHash && cached.executableHash.length > 0
-          ? cached.executableHash
-          : null;
-        if (!cachedExec) {
-          this.debugLog('verifyExecutableHash: TOFU ativado (sem cache válido para executável)');
-          this.updateHashCache({ executableHash: localHash });
+        if (!cached) {
+          this.debugLog('verifyExecutableHash: TOFU ativado (sem cache)');
+          this.updateHashCache(localHash, '');
           return {
             step: 'verifyExecutableHash',
             status: 'ok',
@@ -523,7 +508,7 @@ export class PISAEngine {
             details: 'TOFU: hash de referência inicializado a partir do binário local (servidor inacessível, cache ausente)',
           };
         }
-        referenceHash = cachedExec;
+        referenceHash = cached.executableHash;
       }
 
       const match = localHash === referenceHash;
@@ -569,46 +554,20 @@ export class PISAEngine {
       }
 
       const chromiumPath = this.systemInfo.getChromiumPath();
-
-      // Log detalhado para diagnóstico de mismatch pós-update
-      let fileSize = 0;
-      try {
-        const stat = fs.statSync(chromiumPath);
-        fileSize = stat.size;
-      } catch { /* ignora */ }
-
-      this.debugLog('verifyChromiumHash: calculando hash local', {
-        chromiumPath,
-        fileSize,
-        appVersion: this.systemInfo.getAppVersion(),
-        platform: process.platform,
-        arch: process.arch,
-        execPath: this.systemInfo.getExecutablePath(),
-      });
-
       const localHash = await this.hashWorker.hashFile(chromiumPath);
 
-      this.debugLog('verifyChromiumHash: hash local calculado', {
-        localHash,
-        fileSize,
-      });
-
       let referenceHash: string;
-      const refs = await this.fetchReferenceHashOnce();
-      if (refs) {
+      try {
+        const refs = await this.networkClient.fetchReferenceHash();
         referenceHash = refs.chromiumHash;
-        this.debugLog('verifyChromiumHash: hash de referência obtido do servidor', {
-          referenceHash,
-          executableHashRef: refs.executableHash,
+      } catch (fetchErr) {
+        this.debugLog('verifyChromiumHash: servidor inacessível', {
+          error: (fetchErr as Error).message,
         });
-      } else {
         const cached = this.getHashCache();
-        const cachedChromium = cached?.chromiumHash && cached.chromiumHash.length > 0
-          ? cached.chromiumHash
-          : null;
-        if (!cachedChromium) {
-          this.debugLog('verifyChromiumHash: TOFU ativado (sem cache válido para Chromium)');
-          this.updateHashCache({ chromiumHash: localHash });
+        if (!cached) {
+          this.debugLog('verifyChromiumHash: TOFU ativado (sem cache)');
+          this.updateHashCache('', localHash);
           return {
             step: 'verifyChromiumHash',
             status: 'ok',
@@ -616,20 +575,14 @@ export class PISAEngine {
             details: 'TOFU: hash do Chromium inicializado a partir do binário local (servidor inacessível, cache ausente)',
           };
         }
-        referenceHash = cachedChromium;
+        referenceHash = cached.chromiumHash;
       }
 
       const match = localHash === referenceHash;
       if (!match) {
-        this.debugLog('verifyChromiumHash: MISMATCH DETECTADO', {
-          localHash,
-          referenceHash,
+        this.debugLog('verifyChromiumHash: MISMATCH', {
           localPrefix: localHash.substring(0, 16),
           refPrefix: referenceHash.substring(0, 16),
-          chromiumPath,
-          fileSize,
-          appVersion: this.systemInfo.getAppVersion(),
-          electronVersion: this.systemInfo.getElectronVersion(),
         });
       }
 
@@ -639,7 +592,7 @@ export class PISAEngine {
         hash: localHash,
         details: match
           ? undefined
-          : `Hash do Chromium (${localHash.substring(0, 16)}...) diverge do esperado (${referenceHash.substring(0, 16)}...)`,
+          : `Hash do Chromium (${localHash.substring(0, 16)}...) diverge do esperado`,
       };
     } catch (err) {
       const errorHash = await this.hashWorker.hashString(`chromium-error:${(err as Error).message}`);
@@ -770,67 +723,6 @@ export class PISAEngine {
   // ─── Cache local do hash de referência (Requisito 4.19) ─────
 
   /**
-   * Busca hashes de referência no servidor com memoização por execução PISA.
-   *
-   * A chamada de rede é executada uma única vez por execute(), e o resultado
-   * (sucesso ou falha) é reutilizado tanto por verifyExecutableHash quanto por
-   * verifyChromiumHash. Isso elimina a janela em que o executável conseguia
-   * falar com o servidor mas o Chromium não (ou vice-versa), o que antes
-   * produzia cache inconsistente com hash vazio.
-   *
-   * Quando a chamada é bem-sucedida, o cache local é atualizado com ambos os
-   * hashes em uma única operação. Em caso de falha, o método retorna `null`
-   * e cada etapa cai no fallback TOFU/cache granular.
-   *
-   * @returns Hashes de referência ou `null` se o servidor estiver inacessível
-   *   ou retornar hashes vazios/inválidos.
-   */
-  private async fetchReferenceHashOnce(): Promise<{
-    executableHash: string;
-    chromiumHash: string;
-  } | null> {
-    if (this.referenceFetchResult) {
-      return this.referenceFetchResult.status === 'fulfilled'
-        ? this.referenceFetchResult.value
-        : null;
-    }
-
-    try {
-      const refs = await this.networkClient.fetchReferenceHash();
-      const execOk = typeof refs.executableHash === 'string' && refs.executableHash.length > 0;
-      const chrOk = typeof refs.chromiumHash === 'string' && refs.chromiumHash.length > 0;
-
-      // Considera apenas respostas com ambos os hashes preenchidos. Caso contrário,
-      // tratamos como "servidor inacessível" e ativamos o caminho TOFU por etapa,
-      // evitando usar string vazia como referência e gerar MISMATCH falso.
-      if (!execOk || !chrOk) {
-        this.debugLog('fetchReferenceHashOnce: resposta do servidor incompleta', {
-          executableHashLen: refs.executableHash?.length ?? 0,
-          chromiumHashLen: refs.chromiumHash?.length ?? 0,
-        });
-        this.referenceFetchResult = {
-          status: 'rejected',
-          error: new Error('Servidor retornou hashes incompletos'),
-        };
-        return null;
-      }
-
-      this.referenceFetchResult = { status: 'fulfilled', value: refs };
-      this.updateHashCache({
-        executableHash: refs.executableHash,
-        chromiumHash: refs.chromiumHash,
-      });
-      return refs;
-    } catch (err) {
-      this.debugLog('fetchReferenceHashOnce: servidor inacessível', {
-        error: (err as Error).message,
-      });
-      this.referenceFetchResult = { status: 'rejected', error: err as Error };
-      return null;
-    }
-  }
-
-  /**
    * Deriva chave HMAC para assinatura do cache.
    *
    * Fluxo principal: usa safeStorage.encryptString() via keychain do SO.
@@ -857,31 +749,9 @@ export class PISAEngine {
 
   /**
    * Atualiza o cache local com os hashes de referência do servidor.
-   *
-   * Aceita atualização parcial: hashes não informados preservam o valor
-   * previamente armazenado (memória ou disco). Isto evita que o fluxo TOFU
-   * de uma etapa (executável) sobrescreva a referência já coletada pela
-   * outra etapa (Chromium) com string vazia. O cache é assinado com HMAC
-   * para detectar adulteração.
-   *
-   * @param partial - Hashes a atualizar. Campos omitidos são preservados
-   *   do cache anterior quando disponíveis.
+   * O cache é assinado com HMAC para detectar adulteração.
    */
-  private updateHashCache(partial: {
-    executableHash?: string;
-    chromiumHash?: string;
-  }): void {
-    const previous = this.hashCache ?? this.readRawCacheFromDisk();
-
-    const executableHash =
-      typeof partial.executableHash === 'string' && partial.executableHash.length > 0
-        ? partial.executableHash
-        : previous?.executableHash ?? '';
-    const chromiumHash =
-      typeof partial.chromiumHash === 'string' && partial.chromiumHash.length > 0
-        ? partial.chromiumHash
-        : previous?.chromiumHash ?? '';
-
+  private updateHashCache(executableHash: string, chromiumHash: string): void {
     const appVersion = this.systemInfo.getAppVersion();
     const data = JSON.stringify({ executableHash, chromiumHash, appVersion, timestamp: Date.now() });
 
@@ -903,31 +773,6 @@ export class PISAEngine {
       fs.writeFileSync(cachePath, JSON.stringify({ ...this.hashCache, appVersion, data }), 'utf-8');
     } catch {
       // Falha silenciosa — cache em memória ainda disponível
-    }
-  }
-
-  /**
-   * Lê o arquivo de cache bruto do disco sem validar assinatura.
-   *
-   * Usado apenas pelo `updateHashCache` quando precisa preservar um hash
-   * previamente gravado (ex.: atualização parcial pós-TOFU). A verificação
-   * HMAC é feita no fluxo de leitura para uso como referência em
-   * `getHashCache`, não aqui.
-   */
-  private readRawCacheFromDisk(): HashCache | null {
-    try {
-      const cachePath = this.getCachePath();
-      if (!fs.existsSync(cachePath)) return null;
-      const raw = JSON.parse(fs.readFileSync(cachePath, 'utf-8')) as Partial<HashCache>;
-      if (!raw.executableHash && !raw.chromiumHash) return null;
-      return {
-        executableHash: raw.executableHash ?? '',
-        chromiumHash: raw.chromiumHash ?? '',
-        signature: raw.signature ?? '',
-        cachedAt: raw.cachedAt ?? '',
-      };
-    } catch {
-      return null;
     }
   }
 

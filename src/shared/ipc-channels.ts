@@ -212,8 +212,6 @@ export const IPC_DESKTOP_BRIDGE = {
   EXPORT_REPORT: 'desktop:export-report',
   /** Evento de atualização disponível emitido pelo main para o renderer (send/on) */
   UPDATE_AVAILABLE_EVENT: 'desktop:update-available-event',
-  /** Obter geolocalização via IP lookup no main process (invoke/handle) */
-  GET_GEOLOCATION: 'desktop:get-geolocation',
 } as const;
 
 export type DesktopBridgeChannel =

@@ -356,6 +356,66 @@ export class UploadManager {
     return result;
   }
 
+  // ─── sanitizeEnrichedContext() ────────────────────────────────
+
+  /**
+   * Sanitiza o EnrichedSessionContext removendo dados sensíveis antes do envio ao backend.
+   * Remove: network.networkInterfaces (IPs locais), author (redundante com JWT), capture (redundante com captureId).
+   * Mantém: network (sem interfaces), geoLocation, device, locale, ntp, integrity, userAgent.
+   *
+   * @param context - Contexto forense enriquecido original
+   * @returns Contexto sanitizado seguro para transmissão
+   */
+  private sanitizeEnrichedContext(context: Record<string, unknown>): Record<string, unknown> {
+    const sanitized: Record<string, unknown> = {};
+
+    // Rede: inclui apenas campos não-sensíveis (sem networkInterfaces)
+    if (context.network && typeof context.network === 'object') {
+      const network = context.network as Record<string, unknown>;
+      sanitized.network = {
+        publicIp: network.publicIp,
+        localIp: network.localIp,
+        isp: network.isp,
+        connectionType: network.connectionType,
+      };
+    }
+
+    // Geolocalização: inclui integralmente (dados públicos via IP)
+    if (context.geoLocation !== undefined) {
+      sanitized.geoLocation = context.geoLocation;
+    }
+
+    // Dispositivo: inclui integralmente (não contém dados sensíveis)
+    if (context.device !== undefined) {
+      sanitized.device = context.device;
+    }
+
+    // Locale: inclui integralmente
+    if (context.locale !== undefined) {
+      sanitized.locale = context.locale;
+    }
+
+    // NTP: inclui integralmente (contexto de sincronização temporal)
+    if (context.ntp !== undefined) {
+      sanitized.ntp = context.ntp;
+    }
+
+    // Integridade: inclui integralmente (PISA e hash do binário)
+    if (context.integrity !== undefined) {
+      sanitized.integrity = context.integrity;
+    }
+
+    // User-Agent: inclui ambos (transparência forense ISO 27037)
+    if (context.userAgent !== undefined) {
+      sanitized.userAgent = context.userAgent;
+    }
+    if (context.userAgentOriginal !== undefined) {
+      sanitized.userAgentOriginal = context.userAgentOriginal;
+    }
+
+    return sanitized;
+  }
+
   // ─── Método principal: upload() ──────────────────────────────
 
   /**
@@ -901,6 +961,9 @@ export class UploadManager {
             ...(forensicExtras.polygonTxHash ? { polygonTxHash: forensicExtras.polygonTxHash } : {}),
             ...(forensicExtras.failedArtifacts ? { failedArtifacts: forensicExtras.failedArtifacts } : {}),
             ...(forensicExtras.forensicLogInline ? { forensicLogInline: forensicExtras.forensicLogInline } : {}),
+            // Metadados forenses de ambiente (EnvironmentMetadata + EnrichedSessionContext sanitizado)
+            ...(forensicExtras.environment ? { environment: forensicExtras.environment } : {}),
+            ...(forensicExtras.enrichedContext ? { enrichedContext: forensicExtras.enrichedContext } : {}),
           }),
         },
         this.timeout,
@@ -970,6 +1033,9 @@ export class UploadManager {
             ...(forensicExtras.forensicLogInline ? { forensicLogInline: forensicExtras.forensicLogInline } : {}),
             // Propaga frameSelection para o backend quando presente (seleção de frames do usuário)
             ...(forensicExtras.frameSelection ? { frameSelection: forensicExtras.frameSelection } : {}),
+            // Metadados forenses de ambiente (EnvironmentMetadata + EnrichedSessionContext sanitizado)
+            ...(forensicExtras.environment ? { environment: forensicExtras.environment } : {}),
+            ...(forensicExtras.enrichedContext ? { enrichedContext: forensicExtras.enrichedContext } : {}),
       };
 
       // Debug: log dos campos do body para diagnóstico de 422

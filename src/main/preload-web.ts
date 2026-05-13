@@ -56,7 +56,6 @@ const CHANNELS = {
   GET_DIAGNOSTICS_HISTORY: 'desktop:get-diagnostics-history',
   EXPORT_REPORT: 'desktop:export-report',
   UPDATE_AVAILABLE_EVENT: 'desktop:update-available-event',
-  GET_GEOLOCATION: 'desktop:get-geolocation',
 } as const;
 
 log.debug('Iniciando preload-web.ts...');
@@ -234,17 +233,6 @@ const lexatoDesktop = {
       ipcRenderer.removeListener(CHANNELS.UPDATE_AVAILABLE_EVENT, handler);
     };
   },
-
-  /**
-   * Obtém geolocalização do usuário via IP lookup no main process.
-   * Usa serviço de geolocalização por IP (independente de permissões do navegador).
-   * Retorna dados no formato GeoLocationData esperado pelo hook use-geolocation.
-   *
-   * @returns Dados de geolocalização ou null se indisponível
-   * @see Requisitos: enriquecimento forense com dados geográficos
-   */
-  getGeolocation: (): Promise<unknown> =>
-    ipcRenderer.invoke(CHANNELS.GET_GEOLOCATION),
 };
 
 // Expõe a API mínima ao conteúdo remoto — acessível via window.lexatoDesktop

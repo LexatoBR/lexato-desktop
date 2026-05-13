@@ -471,66 +471,6 @@ ipcMain.handle(IPC_DESKTOP_BRIDGE.OPEN_PERMISSION_SETTINGS, async (event, permis
   }
 });
 
-// ─── Handler IPC: desktop:get-geolocation ───────────────────────
-// Obtém geolocalização do usuário via IP lookup no main process.
-// Usa ip-api.com (gratuito, sem chave) como fonte primária.
-// Retorna dados no formato GeoLocationData esperado pelo hook use-geolocation.
-// Independente de permissões do navegador (CoreLocation/Google Geolocation API).
-ipcMain.handle(IPC_DESKTOP_BRIDGE.GET_GEOLOCATION, async (event) => {
-  const senderUrl = event.senderFrame?.url ?? '';
-
-  if (!isAllowedWebOrigin(senderUrl)) {
-    logger.warn('get-geolocation rejeitado — origem inválida:', senderUrl);
-    return null;
-  }
-
-  try {
-    // ip-api.com retorna dados completos de geolocalização por IP (gratuito para uso não-comercial)
-    const response = await net.fetch(
-      'http://ip-api.com/json/?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,query,mobile,proxy,hosting',
-      { method: 'GET' },
-    );
-
-    if (!response.ok) {
-      logger.warn('get-geolocation — ip-api.com retornou status:', response.status);
-      return null;
-    }
-
-    const data = await response.json() as Record<string, unknown>;
-
-    if (data.status !== 'success') {
-      logger.warn('get-geolocation — ip-api.com retornou erro:', data.message);
-      return null;
-    }
-
-    // Mapear para formato GeoLocationData do hook use-geolocation
-    const geoData = {
-      ip: data.query as string,
-      country: data.country as string,
-      countryCode: data.countryCode as string,
-      region: data.regionName as string,
-      city: data.city as string,
-      latitude: data.lat as number,
-      longitude: data.lon as number,
-      isp: data.isp as string,
-      source: 'ip-geolocation' as const,
-      asn: data.as as string,
-      asnOrg: data.org as string,
-      ipType: data.hosting ? 'datacenter' as const
-        : data.mobile ? 'mobile' as const
-        : 'residential' as const,
-      vpnDetected: (data.proxy as boolean) || false,
-      postalCode: data.zip as string,
-    };
-
-    logger.debug('get-geolocation — dados obtidos com sucesso:', geoData.city, geoData.country);
-    return geoData;
-  } catch (err) {
-    logger.error('Erro ao obter geolocalização:', err);
-    return null;
-  }
-});
-
 // ─── Menu da aplicação — pt-BR com atalhos nativos do macOS ──────────
 // No macOS, atalhos de edição (Cmd+C/V/X/A/Z) são roteados pelo sistema
 // de menus. Menu.setApplicationMenu(null) remove o menu e quebra esses
